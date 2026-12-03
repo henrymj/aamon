@@ -630,7 +630,7 @@ def show_practice_instructions(
 ) -> bool:
     instruction = visual.TextStim(
         win,
-        text=f"{text}\n\nPress the SPACEBAR to continue.\nPress ESCAPE to skip practice.",
+        text=f"{text}\n\nPress 'c' to continue.\nPress 's' to skip practice.",
         height=0.5,
         wrapWidth=12,
         units="deg",
@@ -639,9 +639,9 @@ def show_practice_instructions(
     )
     kb.clearEvents()
     while True:
-        if kb.getKeys(["escape"], waitRelease=False):
+        if kb.getKeys(["s"], waitRelease=False):
             return False
-        if kb.getKeys(["space"], waitRelease=False):
+        if kb.getKeys(["c"], waitRelease=False):
             return True
         instruction.draw()
         win.flip()
@@ -696,7 +696,7 @@ def show_practice_2_instructions(
     text = (
         f"{PRACTICE_INSTRUCTIONS_2}\n\n"
         f"First practice accuracy: {accuracy:.2%}\n\n"
-        "Press SPACEBAR to begin the second half."
+        f"Press 'c' to continue.\nPress 's' to skip practice."
     )
     return show_practice_instructions(win, kb, text)
 
@@ -844,6 +844,12 @@ def set_kb(kind: str) -> keyboard.Keyboard:
     return keyboard.Keyboard(device=device, deviceName=f"unified_task_{kind}")
 
 
+def shutdown(win: Any) -> None:
+    win.mouseVisible = True
+    win.close()
+    core.quit()
+
+
 def show_ready_screen(
     win: Any, kb: keyboard.Keyboard, message: str = "Ready to begin."
 ) -> None:
@@ -859,7 +865,7 @@ def show_ready_screen(
     kb.clearEvents()
     while True:
         if kb.getKeys(["escape"], waitRelease=False):
-            core.quit()
+            shutdown(win)
         if kb.getKeys(["space"], waitRelease=False):
             return
         text.draw()
@@ -879,7 +885,7 @@ def display_feedback(win: Any, kb: keyboard.Keyboard, run, accuracy: float) -> N
     presses_remaining = 3
     text = visual.TextStim(
         win,
-        text=f"Run {run}\n\nAccuracy: {accuracy:.2%}\n\nTake a short break.\n\nWhen ready, press the Left button {presses_remaining} times.",
+        text=f"Run {run}\n\nAccuracy: {accuracy:.2%}\n\nTake a short break.\n\nWhen ready, press the Left button\n\n{presses_remaining} times.",
         height=0.5,
         wrapWidth=8,
         units="deg",
@@ -887,7 +893,7 @@ def display_feedback(win: Any, kb: keyboard.Keyboard, run, accuracy: float) -> N
     kb.clearEvents()
     while True:
         if kb.getKeys(["escape"], waitRelease=False):
-            core.quit()
+            shutdown(win)
         text.draw()
         win.flip()
         presses_remaining -= len(kb.getKeys([MATCH_KEY], waitRelease=False))
@@ -933,6 +939,7 @@ def main() -> None:
         waitBlanking=True,
         useRetina=True,
     )
+    win.mouseVisible = False
     refresh_hz = (
         win.getActualFrameRate(nIdentical=20, nMaxFrames=120, threshold=1)
         or 1.0 / win.monitorFramePeriod
@@ -1078,8 +1085,7 @@ def main() -> None:
             run,
             output["correct"].sum(skipna=True) / len(output["correct"]),
         )
-    win.close()
-    core.quit()
+    shutdown(win)
 
 
 if __name__ == "__main__":

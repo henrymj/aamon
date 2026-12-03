@@ -6,10 +6,12 @@ dist/
 wheels/
 *.egg-info
 
+
 # Virtual environments
 .venv
 
 # Project-specific files
+.DS_Store
 dev
 data
 toy_figures
