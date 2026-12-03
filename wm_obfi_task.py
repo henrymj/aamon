@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 import sys
 from pathlib import Path
 from typing import Any
@@ -917,7 +918,8 @@ def display_feedback(win: Any, kb: keyboard.Keyboard, run, accuracy: float) -> N
 
 def main() -> None:
     fields = {
-        "Subject": "01",
+        "Subject": "",
+        "Date": datetime.now().strftime("%Y%m%d"),
         "Run": "1",
         "Stimulus": ["Ellipses", "CircleLines", "ColorRings", "NestedRings"],
         "Color conversion": list(COLOR_CONVERTERS),
@@ -926,6 +928,9 @@ def main() -> None:
     if not dialog.OK:
         core.quit()
     subject = fields["Subject"].strip()
+    if not subject:
+        raise ValueError("Subject ID is required.")
+    date = fields["Date"].strip()
     start_run = int(fields["Run"])
     converter = COLOR_CONVERTERS[fields["Color conversion"]]
     stim_impl = STIMULUS_IMPLEMENTATIONS[fields["Stimulus"]](converter)
@@ -1065,6 +1070,7 @@ def main() -> None:
             win.flip()
         kb.clearEvents()
         clock.reset()
+        run_time = datetime.now().strftime("%H%M%S")
         pre_run_state = {"responses": []}
         present_frames(
             win,
@@ -1094,7 +1100,9 @@ def main() -> None:
             )
         output = pd.DataFrame([{"Subject": subject, "Run": run, **row} for row in rows])
         output.to_csv(
-            OUTPUT_DIR / f"sub-{subject}_run-{run}_working_memory.csv", index=False
+            OUTPUT_DIR
+            / f"sub-{subject}_run-{run}_date-{date}_time-{run_time}_working_memory.csv",
+            index=False,
         )
         display_feedback(
             win,
