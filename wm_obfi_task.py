@@ -78,8 +78,6 @@ def present_frames(
         win.flip()
         if onset is None:
             onset = clock.getTime()
-            if response_state is not None:
-                response_state["test_onset"] = onset
         if response_state is not None:
             collect_response(kb, response_state)
     return onset if onset is not None else clock.getTime()
@@ -87,21 +85,16 @@ def present_frames(
 
 def collect_response(kb: keyboard.Keyboard, state: dict[str, Any]) -> None:
     for key in kb.getKeys((MATCH_KEY, MISMATCH_KEY), waitRelease=False):
-        if key.rt < state["test_onset"]:
-            continue
-        response = {
-            "key": key.name,
-            "time": key.rt - state["test_onset"],
-            "run_time": key.rt,
-        }
-        state["responses"].append(response)
-        if state["key"] is None:
-            state["key"] = key.name
-            state["rt"] = response["time"]
+        state["responses"].append({"key": key.name, "time": key.rt})
 
 
 def present_baseline(
-    win: Any, clock: core.Clock, stimuli: dict[str, Any], refresh_hz: float
+    win: Any,
+    clock: core.Clock,
+    kb: keyboard.Keyboard,
+    stimuli: dict[str, Any],
+    refresh_hz: float,
+    response_state: dict[str, Any] | None = None,
 ) -> float:
     frames = frames_for(FIXATION_BASELINE_DURATION, refresh_hz)
     onset: float | None = None
@@ -120,6 +113,8 @@ def present_baseline(
         win.flip()
         if onset is None:
             onset = clock.getTime()
+        if response_state is not None:
+            collect_response(kb, response_state)
     return onset
 
 
@@ -693,11 +688,7 @@ def show_practice_2_instructions(
     kb: keyboard.Keyboard,
     accuracy: float,
 ) -> bool:
-    text = (
-        f"{PRACTICE_INSTRUCTIONS_2}\n\n"
-        f"First practice accuracy: {accuracy:.2%}\n\n"
-        f"Press 'c' to continue.\nPress 's' to skip practice."
-    )
+    text = f"{PRACTICE_INSTRUCTIONS_2}\n\nFirst practice accuracy: {accuracy:.2%}\n\n"
     return show_practice_instructions(win, kb, text)
 
 
@@ -712,7 +703,7 @@ def show_post_practice_options(
             f"Second practice accuracy: {accuracy:.2%}\n\n"
             "Press 1 to repeat the whole practice, including the initial instructions.\n"
             "Press 2 to repeat the second half.\n"
-            "Press SPACEBAR to advance to the main task."
+            "Press 'c' to continue to the main task."
         ),
         height=0.5,
         wrapWidth=12,
@@ -726,7 +717,7 @@ def show_post_practice_options(
             return "whole"
         if kb.getKeys(["2"], waitRelease=False):
             return "second"
-        if kb.getKeys(["space"], waitRelease=False):
+        if kb.getKeys(["c"], waitRelease=False):
             return "main"
         text.draw()
         win.flip()
@@ -741,10 +732,19 @@ def run_trial(
     trial: dict[str, Any],
     refresh_hz: float,
     placeholders_visible: bool = True,
+    capture_early_responses: bool = False,
+    initial_responses: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    state = {"key": None, "rt": None, "test_onset": 0.0, "responses": []}
+    state = {"responses": list(initial_responses or [])}
     timings = {
-        "fixation_baseline_onset": present_baseline(win, clock, stimuli, refresh_hz)
+        "fixation_baseline_onset": present_baseline(
+            win,
+            clock,
+            kb,
+            stimuli,
+            refresh_hz,
+            state if capture_early_responses else None,
+        )
     }
     # TODO: Remove pilot-only placeholder color override after piloting.
     for label, feature, color, orientation, duration, phase in (
@@ -798,7 +798,9 @@ def run_trial(
     ):
         if feature is not None:
             stim_impl.prepare(stimuli, feature, color, orientation)
-        response_state = state if label == "test" or label == "iti" else None
+        response_state = (
+            state if capture_early_responses or label in {"test", "iti"} else None
+        )
         draw = (
             (lambda: (stim_impl.draw(stimuli), draw_fixation(stimuli, phase)))
             if feature is not None
@@ -807,12 +809,19 @@ def run_trial(
         timings[f"{label}_onset"] = present_frames(
             win, clock, kb, frames_for(duration, refresh_hz), draw, response_state
         )
+    test_onset = timings["test_onset"]
+    response = min(
+        (event for event in state["responses"] if event["time"] >= test_onset),
+        key=lambda event: event["time"],
+        default=None,
+    )
+    response_key = response["key"] if response is not None else None
     expected = MATCH_KEY if bool(trial["test_match"]) else MISMATCH_KEY
     trial.update(
         timings,
-        response=state["key"],
-        response_time=state["rt"],
-        correct=(state["key"] == expected) if state["key"] else np.nan,
+        response=response_key,
+        response_time=(response["time"] - test_onset if response is not None else None),
+        correct=(response_key == expected) if response_key else np.nan,
         responses=state["responses"],
     )
     return trial
@@ -1054,27 +1063,35 @@ def main() -> None:
         while not kb.getKeys([TRIGGER_KEY], waitRelease=False):
             draw_fixation(stimuli, "stimulus")
             win.flip()
+        kb.clearEvents()
         clock.reset()
+        pre_run_state = {"responses": []}
         present_frames(
             win,
             clock,
             kb,
             frames_for(PRE_RUN_WAIT, refresh_hz),
             lambda: draw_fixation(stimuli, "iti"),
+            pre_run_state,
         )
-        rows = [
-            run_trial(
-                stim_impl,
-                win,
-                clock,
-                kb,
-                stimuli,
-                row.to_dict(),
-                refresh_hz,
-                placeholders_visible=placeholders_visible,
+        rows = []
+        for trial_index, (_, row) in enumerate(table.iterrows()):
+            rows.append(
+                run_trial(
+                    stim_impl,
+                    win,
+                    clock,
+                    kb,
+                    stimuli,
+                    row.to_dict(),
+                    refresh_hz,
+                    placeholders_visible=placeholders_visible,
+                    capture_early_responses=True,
+                    initial_responses=(
+                        pre_run_state["responses"] if trial_index == 0 else None
+                    ),
+                )
             )
-            for _, row in table.iterrows()
-        ]
         output = pd.DataFrame([{"Subject": subject, "Run": run, **row} for row in rows])
         output.to_csv(
             OUTPUT_DIR / f"sub-{subject}_run-{run}_working_memory.csv", index=False
