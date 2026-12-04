@@ -25,8 +25,8 @@ FIXATION_BASELINE_DURATION = 0.4
 STIM_PRES = 0.4
 ISI = 0.4
 DELAY = 3.0  # 11.2
-TEST = 1.6  # 21
-ITIS = np.linspace(1.0, 3.0, 15)  # NUM_TRIALS_PER_RUN - 1)
+TEST = 1.6  #
+ITIS = np.linspace(1.0, 3.0, 15)  # [8,8,8, 2.4, 2.4, 2.4 ..., 2.4]
 PRE_RUN_WAIT = 4.0
 POST_RUN_WAIT = 1.0
 

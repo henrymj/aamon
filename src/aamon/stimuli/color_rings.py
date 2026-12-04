@@ -6,7 +6,7 @@ import numpy as np
 from psychopy import visual
 from psychopy.tools.arraytools import createLumPattern
 
-from aamon.color_utils import ColorConverter
+from aamon.color_utils import CIELAB_L, ColorConverter
 from ._common import fixation_stimuli, show_change_examples, show_preview
 
 ORI_VALUES = (25, 115)
@@ -42,7 +42,7 @@ class ColorRingsStimulus:
         stimuli = fixation_stimuli(
             win, FIXATION_OUTER, FIXATION_INNER, FIXATION_INNER_DOT
         )
-        gray = self.converter.neutral_rgb(70.0)
+        gray = self.converter.neutral_rgb(CIELAB_L)
         mask = make_symmetric_circle_mask()
         stimuli.update(
             {
@@ -94,7 +94,7 @@ class ColorRingsStimulus:
             (-offset, -offset),
             (offset, -offset),
         ]
-        gray = self.converter.neutral_rgb(70.0)
+        gray = self.converter.neutral_rgb(CIELAB_L)
         color, conjunction_color = self.converter(COLOR_VALUES)
         orientation, conjunction_orientation = ORI_VALUES
         specs = [
@@ -178,7 +178,7 @@ class ColorRingsStimulus:
 
     def display_change_examples(self, win: Any, shrinkage: float = 4) -> bool:
         card_positions = [(-4.5, 2.5), (4.5, 2.5), (-4.5, -3.5), (4.5, -3.5)]
-        gray = self.converter.neutral_rgb(70.0)
+        gray = self.converter.neutral_rgb(CIELAB_L)
         before_color = self.converter([COLOR_VALUES[0]])[0]
         after_color = self.converter([COLOR_VALUES[0] + COLOR_CHANGE])[0]
         cards: list[tuple[str, list[Any], list[Any]]] = []
