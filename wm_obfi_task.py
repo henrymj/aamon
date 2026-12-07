@@ -25,6 +25,7 @@ FIXATION_BASELINE_DURATION = 0.4
 STIM_PRES = 0.4
 ISI = 0.4
 DELAY = 11.2
+PRACTICE_DELAY = 5.0
 TEST = 1.6
 LONG_ITIS = 8
 SHORT_ITIS = 2.4
@@ -698,8 +699,17 @@ def run_practice_block(
     results: list[dict[str, Any]] = []
     clock = core.Clock()
     for _, row in table.sort_values("trial").iterrows():
+        trial = row.to_dict()
+        trial["iti"] = SHORT_ITIS
         result = run_trial(
-            stim_impl, win, clock, kb, stimuli, row.to_dict(), refresh_hz
+            stim_impl,
+            win,
+            clock,
+            kb,
+            stimuli,
+            trial,
+            refresh_hz,
+            delay_duration=PRACTICE_DELAY,
         )
         result["practice_attempt"] = attempt
         result["practice_part"] = practice_part
@@ -777,6 +787,7 @@ def run_trial(
     placeholders_visible: bool = True,
     capture_early_responses: bool = False,
     initial_responses: list[dict[str, Any]] | None = None,
+    delay_duration: float = DELAY,
 ) -> dict[str, Any]:
     state = {"responses": list(initial_responses or [])}
     timings = {
@@ -824,7 +835,7 @@ def run_trial(
             STIM_PRES,
             "stimulus",
         ),
-        ("delay", None, None, 0, DELAY, "delay"),
+        ("delay", None, None, 0, delay_duration, "delay"),
         (
             "test",
             trial["test_feature"],
