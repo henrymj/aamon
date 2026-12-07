@@ -669,7 +669,7 @@ def show_practice_instructions(
 ) -> bool:
     instruction = visual.TextStim(
         win,
-        text=f"{text}\n\nPress 'c' to continue.\nPress 's' to skip practice.",
+        text=f"{text}\n\nPress 'c' to continue.",
         height=0.5,
         wrapWidth=12,
         units="deg",
@@ -678,8 +678,6 @@ def show_practice_instructions(
     )
     kb.clearEvents()
     while True:
-        if kb.getKeys(["s"], waitRelease=False):
-            return False
         if kb.getKeys(["c"], waitRelease=False):
             return True
         instruction.draw()
@@ -736,27 +734,28 @@ def save_practice_results(subject: str, results: list[dict[str, Any]]) -> None:
     )
 
 
-def show_practice_2_instructions(
-    win: Any,
-    kb: keyboard.Keyboard,
-    accuracy: float,
-) -> bool:
-    text = f"{PRACTICE_INSTRUCTIONS_2}\n\nFirst practice accuracy: {accuracy:.2%}\n\n"
-    return show_practice_instructions(win, kb, text)
+def show_practice_2_instructions(win: Any, kb: keyboard.Keyboard) -> bool:
+    return show_practice_instructions(win, kb, PRACTICE_INSTRUCTIONS_2)
 
 
-def show_post_practice_options(
+def show_practice_options(
     win: Any,
     kb: keyboard.Keyboard,
-    accuracy: float,
+    accuracy: float | None = None,
+    accuracy_label: str | None = None,
 ) -> str:
+    accuracy_text = (
+        f"{accuracy_label} accuracy: {accuracy:.2%}\n\n"
+        if accuracy is not None and accuracy_label is not None
+        else ""
+    )
     text = visual.TextStim(
         win,
         text=(
-            f"Second practice accuracy: {accuracy:.2%}\n\n"
-            "Press 1 to repeat the whole practice, including the initial instructions.\n"
-            "Press 2 to repeat the second half.\n"
-            "Press 'c' to continue to the main task."
+            f"{accuracy_text}"
+            "Press 1 to start practice from the beginning.\n"
+            "Press 2 to run practice part 2.\n"
+            "Press 's' to skip the rest of practice."
         ),
         height=0.5,
         wrapWidth=12,
@@ -770,8 +769,8 @@ def show_post_practice_options(
             return "whole"
         if kb.getKeys(["2"], waitRelease=False):
             return "second"
-        if kb.getKeys(["c"], waitRelease=False):
-            return "main"
+        if kb.getKeys(["s"], waitRelease=False):
+            return "skip"
         text.draw()
         win.flip()
 
@@ -1021,75 +1020,72 @@ def main() -> None:
     practice_kb = set_kb("any")
     practice_results: list[dict[str, Any]] = []
     whole_attempt = 0
-    random_attempt = 0
-    first_accuracy = np.nan
-    mode = "whole"
+    second_attempt = 0
+    practice_schedule: pd.DataFrame | None = None
+    last_accuracy: float | None = None
+    last_accuracy_label: str | None = None
 
-    if mode == "whole" and show_practice_instructions(
-        win, practice_kb, PRACTICE_INSTRUCTIONS_1
-    ):
-        while True:
-            if mode == "whole":
-                whole_attempt += 1
-                if whole_attempt > 1 and not show_practice_instructions(
-                    win, practice_kb, PRACTICE_INSTRUCTIONS_1
-                ):
-                    break
-                practice_schedule = expand_schedule(
-                    make_practice_schedule(rng),
-                    rng,
-                    angle_to_rgb,
-                )
-                block_1_results = run_practice_block(
-                    stim_impl,
-                    win,
-                    practice_kb,
-                    stimuli,
-                    practice_schedule[practice_schedule["run"] == 1],
-                    refresh_hz,
-                    attempt=whole_attempt,
-                    practice_part="ordered",
-                )
-                practice_results.extend(block_1_results)
-                save_practice_results(subject, practice_results)
-                first_accuracy = practice_accuracy(block_1_results)
-                if not show_practice_2_instructions(win, practice_kb, first_accuracy):
-                    break
-            else:
-                practice_schedule = expand_schedule(
-                    make_practice_schedule(rng),
-                    rng,
-                    angle_to_rgb,
-                )
-                if not show_practice_2_instructions(
-                    win,
-                    practice_kb,
-                    first_accuracy,
-                ):
-                    break
+    while True:
+        action = show_practice_options(
+            win,
+            practice_kb,
+            last_accuracy,
+            last_accuracy_label,
+        )
+        if action == "skip":
+            break
 
-            random_attempt += 1
-            block_2_results = run_practice_block(
+        if action == "whole":
+            whole_attempt += 1
+            if not show_practice_instructions(
+                win, practice_kb, PRACTICE_INSTRUCTIONS_1
+            ):
+                break
+            practice_schedule = expand_schedule(
+                make_practice_schedule(rng),
+                rng,
+                angle_to_rgb,
+            )
+            block_1_results = run_practice_block(
                 stim_impl,
                 win,
                 practice_kb,
                 stimuli,
-                practice_schedule[practice_schedule["run"] == 2],
+                practice_schedule[practice_schedule["run"] == 1],
                 refresh_hz,
-                attempt=random_attempt,
-                practice_part="random",
+                attempt=whole_attempt,
+                practice_part="ordered",
             )
-            practice_results.extend(block_2_results)
+            practice_results.extend(block_1_results)
             save_practice_results(subject, practice_results)
+            last_accuracy = practice_accuracy(block_1_results)
+            last_accuracy_label = "Practice 1"
+            continue
 
-            action = show_post_practice_options(
-                win,
-                practice_kb,
-                practice_accuracy(block_2_results),
+        if practice_schedule is None:
+            practice_schedule = expand_schedule(
+                make_practice_schedule(rng),
+                rng,
+                angle_to_rgb,
             )
-            if action == "main":
-                break
-            mode = "second" if action == "second" else "whole"
+        if not show_practice_2_instructions(win, practice_kb):
+            break
+        second_attempt += 1
+        block_2_results = run_practice_block(
+            stim_impl,
+            win,
+            practice_kb,
+            stimuli,
+            practice_schedule[practice_schedule["run"] == 2],
+            refresh_hz,
+            attempt=second_attempt,
+            practice_part="random",
+        )
+        practice_results.extend(block_2_results)
+        save_practice_results(subject, practice_results)
+        last_accuracy = practice_accuracy(block_2_results)
+        last_accuracy_label = "Practice part 2"
+        practice_schedule = None
     initial_half_placeholders_visible = (
         first_half_placeholders_visible
         if start_run <= first_half_end
