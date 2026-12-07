@@ -24,11 +24,13 @@ from aamon.schedule_utils import (
 FIXATION_BASELINE_DURATION = 0.4
 STIM_PRES = 0.4
 ISI = 0.4
-DELAY = 3.0  # 11.2
-TEST = 1.6  #
-ITIS = np.linspace(1.0, 3.0, 15)  # [8,8,8, 2.4, 2.4, 2.4 ..., 2.4]
+DELAY = 11.2
+TEST = 1.6
+LONG_ITIS = 8
+SHORT_ITIS = 2.4
+N_LONG_ITIS = 3
+POST_RUN_WAIT = 8.0  # Counts as last long ITI for ITI assignment (N_LONG_ITIS + 1)
 PRE_RUN_WAIT = 4.0
-POST_RUN_WAIT = 1.0
 
 FIXATION_RADIUS = 0.1
 FIXATION_BASELINE_START_SCALE = 0.5
@@ -126,8 +128,7 @@ def expand_schedule(
     orientation_angles = {"left": ORI_VALUES[0], "right": ORI_VALUES[1]}
     color_angles = {"red": COLOR_VALUES[0], "green": COLOR_VALUES[1]}
     for run, group in schedule.groupby("run", sort=True):
-        itis = np.append(rng.choice(ITIS, len(ITIS), replace=False), POST_RUN_WAIT)
-        for index, (_, source) in enumerate(group.sort_values("trial").iterrows()):
+        for _, source in group.sort_values("trial").iterrows():
             trial = source.to_dict()
             trial["feature_type"] = trial["condition"]
             trial["set_size"] = sum(
@@ -174,9 +175,50 @@ def expand_schedule(
                 else None
             )
             trial["test_match"] = not trial["test_change"]
-            trial["iti"] = itis[index]
+            trial["iti"] = SHORT_ITIS
             rows.append(trial)
-    return pd.DataFrame(rows).sort_values(["run", "trial"]).reset_index(drop=True)
+    expanded_df = (
+        pd.DataFrame(rows).sort_values(["run", "trial"]).reset_index(drop=True)
+    )
+
+    # Assign ITIs so that each condition has an equal amount of long ITIs, including the last trial
+    total_long_itis = N_LONG_ITIS + 1
+    for run, run_trials in expanded_df.groupby("run", sort=True):
+        conditions = run_trials.groupby("condition", sort=False)
+        n_conditions = len(conditions)
+        if n_conditions not in (2, 4):
+            raise ValueError(
+                f"Run {run} has {n_conditions} conditions; expected 2 or 4."
+            )
+
+        long_itis_per_condition, remainder = divmod(total_long_itis, n_conditions)
+        if remainder:
+            raise ValueError(
+                f"Cannot balance {total_long_itis} long ITIs across "
+                f"{n_conditions} conditions in run {run}."
+            )
+
+        last_trial_index = run_trials["trial"].idxmax()
+        last_condition = expanded_df.loc[last_trial_index, "condition"]
+        expanded_df.loc[last_trial_index, "iti"] = POST_RUN_WAIT
+
+        for condition, condition_trials in conditions:
+            n_to_assign = long_itis_per_condition - int(condition == last_condition)
+            eligible_indices = condition_trials.index.drop(
+                last_trial_index, errors="ignore"
+            )
+            if len(eligible_indices) < n_to_assign:
+                raise ValueError(
+                    f"Condition {condition!r} in run {run} does not have enough "
+                    f"trials for {long_itis_per_condition} long ITIs."
+                )
+            if n_to_assign:
+                selected_indices = rng.choice(
+                    eligible_indices.to_numpy(), size=n_to_assign, replace=False
+                )
+                expanded_df.loc[selected_indices, "iti"] = LONG_ITIS
+
+    return expanded_df
 
 
 def prepare_run_structures(
