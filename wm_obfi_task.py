@@ -33,17 +33,18 @@ N_LONG_ITIS = 3
 POST_RUN_WAIT = 8.0  # Counts as last long ITI for ITI assignment (N_LONG_ITIS + 1)
 PRE_RUN_WAIT = 4.0
 
+STIMULUS_SIZE_DEGREES = 6.0
 FIXATION_RADIUS = 0.1
 FIXATION_BASELINE_START_SCALE = 0.5
 FIXATION_BASELINE_MAX_SCALE = 1.5
 FIXATION_BASELINE_PIVOT = 0.2
 
-ORI_VALUES = (45, 135)
+ORI_VALUES = (35, 125)
 ORI_JITTER = 30
 ORI_CHANGE = 15
 COLOR_VALUES = (30, 170)
-COLOR_JITTER = 35
-COLOR_CHANGE = 17.5
+COLOR_JITTER = 40
+COLOR_CHANGE = 20
 TRIGGER_KEY = "5"
 MATCH_KEY = "1"
 MISMATCH_KEY = "2"
@@ -52,7 +53,6 @@ RANDOM_SEED: int | None = None
 MONITOR_WIDTH_CENTIMETERS = 30.3
 VIEWING_DISTANCE_CENTIMETERS = 60.0
 SCREEN_SIZE_PIXELS = (1512, 982)
-# TODO: Remove this pilot-only color constant after piloting.
 WINDOW_BACKGROUND_RGB = (-0.75, -0.75, -0.75)  # (-0.5, -0.5, -0.5)
 
 
@@ -815,7 +815,6 @@ def run_trial(
     stimuli: dict[str, Any],
     trial: dict[str, Any],
     refresh_hz: float,
-    placeholders_visible: bool = True,
     capture_early_responses: bool = False,
     initial_responses: list[dict[str, Any]] | None = None,
     delay_duration: float = DELAY,
@@ -831,7 +830,6 @@ def run_trial(
             state if capture_early_responses else None,
         )
     }
-    # TODO: Remove pilot-only placeholder color override after piloting.
     for label, feature, color, orientation, duration, phase in (
         (
             "stim1",
@@ -840,8 +838,8 @@ def run_trial(
             if trial["stim1_type"] not in {"placeholder", "orientation"}
             else (
                 WINDOW_BACKGROUND_RGB
-                if trial["stim1_type"] == "placeholder" and not placeholders_visible
-                else stimuli["ph_gray"]
+                if trial["stim1_type"] == "placeholder"
+                else stimuli["gray"]
             ),
             trial["stim1_orientation"] or 0
             if not pd.isna(trial["stim1_orientation"])
@@ -857,8 +855,8 @@ def run_trial(
             if trial["stim2_type"] not in {"placeholder", "orientation"}
             else (
                 WINDOW_BACKGROUND_RGB
-                if trial["stim2_type"] == "placeholder" and not placeholders_visible
-                else stimuli["ph_gray"]
+                if trial["stim2_type"] == "placeholder"
+                else stimuli["gray"]
             ),
             trial["stim2_orientation"] or 0
             if not pd.isna(trial["stim2_orientation"])
@@ -872,7 +870,7 @@ def run_trial(
             trial["test_feature"],
             trial["test_color_rgb"]
             if trial["test_feature"] == "color"
-            else stimuli["ph_gray"],
+            else stimuli["gray"],
             trial["test_orientation"] or 0
             if not pd.isna(trial["test_orientation"])
             else 0,
@@ -966,15 +964,6 @@ def show_ready_screen(
         win.flip()
 
 
-def placeholder_instruction(placeholders_visible: bool) -> str:
-    # TODO: Remove pilot-only placeholder instructions after piloting.
-    visibility = "will appear" if placeholders_visible else "will not appear"
-    return (
-        f"Placeholder stimuli {visibility} during this half of the task.\n\n"
-        "Press SPACEBAR to begin."
-    )
-
-
 def display_feedback(win: Any, kb: keyboard.Keyboard, run, accuracy: float) -> None:
     presses_remaining = 3
     text = visual.TextStim(
@@ -1017,16 +1006,20 @@ def main() -> None:
     date = fields["Date"].strip()
     start_run = int(fields["Run"])
     converter = COLOR_CONVERTERS[fields["Color conversion"]]
-    stim_impl = STIMULUS_IMPLEMENTATIONS[fields["Stimulus"]](converter)
+    stim_impl = STIMULUS_IMPLEMENTATIONS[fields["Stimulus"]](
+        converter,
+        ori_values=ORI_VALUES,
+        color_values=COLOR_VALUES,
+        ori_change=ORI_CHANGE,
+        color_change=COLOR_CHANGE,
+        stimulus_size_degrees=STIMULUS_SIZE_DEGREES,
+        fixation_radius=FIXATION_RADIUS,
+    )
     angle_to_rgb = converter.angle_to_rgb
     if not 1 <= start_run <= NUM_RUNS:
         raise ValueError(f"Run must be between 1 and {NUM_RUNS}.")
     seed = int(subject) if subject.isdigit() else RANDOM_SEED
     rng = np.random.default_rng(seed)
-    first_half_end = NUM_RUNS // 2
-    second_half_start = first_half_end + 1
-    # TODO: Remove pilot-only placeholder randomization after piloting.
-    first_half_placeholders_visible = seed % 2 == 0
     prepare_run_structures(subject, start_run, rng, angle_to_rgb)
     win = visual.Window(
         fullscr=True,
@@ -1043,9 +1036,6 @@ def main() -> None:
         or 1.0 / win.monitorFramePeriod
     )
     stimuli = stim_impl.init_stimuli(win)
-    globals()["FIXATION_RADIUS"] = getattr(
-        stim_impl, "fixation_radius", FIXATION_RADIUS
-    )
     print(f"Running on monitor with refresh rate: {refresh_hz:.2f} Hz")
     stim_impl.preview_stimuli(win)
     stim_impl.display_change_examples(win)
@@ -1118,30 +1108,8 @@ def main() -> None:
         last_accuracy = practice_accuracy(block_2_results)
         last_accuracy_label = "Practice part 2"
         practice_schedule = None
-    initial_half_placeholders_visible = (
-        first_half_placeholders_visible
-        if start_run <= first_half_end
-        else not first_half_placeholders_visible
-    )
-    # TODO: Remove pilot-only placeholder instructions after piloting.
-    show_ready_screen(
-        win,
-        set_kb("any"),
-        placeholder_instruction(initial_half_placeholders_visible),
-    )
+    show_ready_screen(win, set_kb("any"))
     for run in range(start_run, NUM_RUNS + 1):
-        placeholders_visible = (
-            first_half_placeholders_visible
-            if run <= first_half_end
-            else not first_half_placeholders_visible
-        )
-        if run == second_half_start and start_run < second_half_start:
-            # TODO: Remove pilot-only second-half instruction after piloting.
-            show_ready_screen(
-                win,
-                set_kb("any"),
-                placeholder_instruction(placeholders_visible),
-            )
         kb = set_kb("button_box")
         clock = core.Clock()
         kb.clock = clock
@@ -1172,7 +1140,6 @@ def main() -> None:
                     stimuli,
                     row.to_dict(),
                     refresh_hz,
-                    placeholders_visible=placeholders_visible,
                     capture_early_responses=True,
                     initial_responses=(
                         pre_run_state["responses"] if trial_index == 0 else None

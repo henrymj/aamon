@@ -9,14 +9,9 @@ from psychopy.tools.arraytools import createLumPattern
 from aamon.color_utils import CIELAB_L, ColorConverter
 from ._common import fixation_stimuli, show_change_examples, show_preview
 
-ORI_VALUES = (25, 115)
-COLOR_VALUES = (30, 170)
-COLOR_CHANGE = 20
 GRATING_PATTERN = "sqr"
 GRATING_SF = 1.5
-STIMULUS_SIZE_DEGREES = 6.0
 COLOR_EDGE_WIDTH_DEGREES = 2.0
-ORIENTATION_SIZE_DEGREES = STIMULUS_SIZE_DEGREES - COLOR_EDGE_WIDTH_DEGREES
 CUSTOM_TEXTURE_RESOLUTION_PIXELS = 512
 FIXATION_OUTER = 0.2
 FIXATION_INNER = 0.1
@@ -35,13 +30,30 @@ def make_symmetric_circle_mask() -> np.ndarray:
 class ColorRingsStimulus:
     fixation_outer = FIXATION_OUTER
 
-    def __init__(self, converter: ColorConverter) -> None:
+    def __init__(
+        self,
+        converter: ColorConverter,
+        *,
+        ori_values: tuple[int, int],
+        color_values: tuple[int, int],
+        ori_change: float,
+        color_change: float,
+        stimulus_size_degrees: float,
+        fixation_radius: float,
+    ) -> None:
         self.converter = converter
+        self.ori_values = ori_values
+        self.color_values = color_values
+        self.ori_change = ori_change
+        self.color_change = color_change
+        self.stimulus_size_degrees = stimulus_size_degrees
+        self.fixation_radius = fixation_radius
+        self.orientation_size_degrees = (
+            self.stimulus_size_degrees - COLOR_EDGE_WIDTH_DEGREES
+        )
 
     def init_stimuli(self, win: Any) -> dict[str, Any]:
-        stimuli = fixation_stimuli(
-            win, FIXATION_OUTER, FIXATION_INNER, FIXATION_INNER_DOT
-        )
+        stimuli = fixation_stimuli(win, self.fixation_radius)
         gray = self.converter.neutral_rgb(CIELAB_L)
         mask = make_symmetric_circle_mask()
         stimuli.update(
@@ -51,7 +63,7 @@ class ColorRingsStimulus:
                     tex=GRATING_PATTERN,
                     mask=mask,
                     sf=GRATING_SF,
-                    size=ORIENTATION_SIZE_DEGREES,
+                    size=self.orientation_size_degrees,
                     texRes=CUSTOM_TEXTURE_RESOLUTION_PIXELS,
                     units="deg",
                     colorSpace="rgb",
@@ -61,7 +73,7 @@ class ColorRingsStimulus:
                 ),
                 "outer_ring": visual.Circle(
                     win,
-                    radius=STIMULUS_SIZE_DEGREES / 2,
+                    radius=self.stimulus_size_degrees / 2,
                     fillColor=tuple(gray),
                     lineColor=None,
                     units="deg",
@@ -70,7 +82,7 @@ class ColorRingsStimulus:
                 ),
                 "inner_ring": visual.Circle(
                     win,
-                    radius=ORIENTATION_SIZE_DEGREES / 2,
+                    radius=self.orientation_size_degrees / 2,
                     fillColor=win.color,
                     lineColor=None,
                     units="deg",
@@ -85,8 +97,8 @@ class ColorRingsStimulus:
         return stimuli
 
     def preview_stimuli(self, win: Any, shrinkage: float = 3) -> None:
-        preview_size = STIMULUS_SIZE_DEGREES / shrinkage
-        preview_edge = ORIENTATION_SIZE_DEGREES / shrinkage
+        preview_size = self.stimulus_size_degrees / shrinkage
+        preview_edge = self.orientation_size_degrees / shrinkage
         offset = preview_size / 2 + 1
         positions = [
             (-offset, offset),
@@ -95,8 +107,8 @@ class ColorRingsStimulus:
             (offset, -offset),
         ]
         gray = self.converter.neutral_rgb(CIELAB_L)
-        color, conjunction_color = self.converter(COLOR_VALUES)
-        orientation, conjunction_orientation = ORI_VALUES
+        color, conjunction_color = self.converter(self.color_values)
+        orientation, conjunction_orientation = self.ori_values
         specs = [
             (gray, 0.0),
             (color, 0.0),
@@ -179,21 +191,29 @@ class ColorRingsStimulus:
     def display_change_examples(self, win: Any, shrinkage: float = 4) -> bool:
         card_positions = [(-4.5, 2.5), (4.5, 2.5), (-4.5, -3.5), (4.5, -3.5)]
         gray = self.converter.neutral_rgb(CIELAB_L)
-        before_color = self.converter([COLOR_VALUES[0]])[0]
-        after_color = self.converter([COLOR_VALUES[0] + COLOR_CHANGE])[0]
+        before_color = self.converter([self.color_values[0]])[0]
+        after_color = self.converter([self.color_values[0] + self.color_change])[0]
         cards: list[tuple[str, list[Any], list[Any]]] = []
         examples = (
-            ("Orientation", gray, (ORI_VALUES[0], ORI_VALUES[0] + 20)),
-            ("Color", before_color, (COLOR_VALUES[0], COLOR_VALUES[0] + 20)),
+            (
+                "Orientation",
+                gray,
+                (self.ori_values[0], self.ori_values[0] + self.ori_change),
+            ),
+            (
+                "Color",
+                before_color,
+                (self.color_values[0], self.color_values[0] + self.color_change),
+            ),
             (
                 "Conjunction: orientation",
                 before_color,
-                (ORI_VALUES[0], ORI_VALUES[0] + 20),
+                (self.ori_values[0], self.ori_values[0] + self.ori_change),
             ),
             (
                 "Conjunction: color",
                 before_color,
-                (COLOR_VALUES[0], COLOR_VALUES[0] + 20),
+                (self.color_values[0], self.color_values[0] + self.color_change),
             ),
         )
 
@@ -203,8 +223,8 @@ class ColorRingsStimulus:
             before_x, after_x = card_x - 0.85, card_x + 0.85
             before_color = gray if index == 0 else example_color
             after_example_color = gray if index in (0, 2) else after_color
-            example_radius = STIMULUS_SIZE_DEGREES / 2 / shrinkage
-            orienation_radius = ORIENTATION_SIZE_DEGREES / 2 / shrinkage
+            example_radius = self.stimulus_size_degrees / 2 / shrinkage
+            orienation_radius = self.orientation_size_degrees / 2 / shrinkage
             before = [
                 visual.Circle(
                     win,

@@ -8,15 +8,10 @@ from psychopy import visual
 from aamon.color_utils import CIELAB_L, ColorConverter
 from ._common import fixation_stimuli, show_change_examples, show_preview
 
-ORI_VALUES = (45, 135)
-COLOR_VALUES = (30, 170)
-COLOR_CHANGE = 20
-STIMULUS_SIZE_DEGREES = 6.0
 OVERLAY_THICKNESS_DEGREES = 0.1
 FIXATION_OUTER = 0.2
 FIXATION_INNER = 0.1
 FIXATION_INNER_DOT = 0.05
-EXPOSED_LINE_LENGTH_DEGREES = STIMULUS_SIZE_DEGREES - 2 * FIXATION_OUTER
 
 
 def line_vertices() -> list[tuple[float, float]]:
@@ -26,24 +21,41 @@ def line_vertices() -> list[tuple[float, float]]:
 class CircleLinesStimulus:
     fixation_outer = FIXATION_OUTER
 
-    def __init__(self, converter: ColorConverter) -> None:
+    def __init__(
+        self,
+        converter: ColorConverter,
+        *,
+        ori_values: tuple[int, int],
+        color_values: tuple[int, int],
+        ori_change: float,
+        color_change: float,
+        stimulus_size_degrees: float,
+        fixation_radius: float,
+    ) -> None:
         self.converter = converter
+        self.ori_values = ori_values
+        self.color_values = color_values
+        self.ori_change = ori_change
+        self.color_change = color_change
+        self.stimulus_size_degrees = stimulus_size_degrees
+        self.fixation_radius = fixation_radius
+        self.exposed_line_length_degrees = (
+            self.stimulus_size_degrees - 2 * FIXATION_OUTER
+        )
 
     def init_stimuli(self, win: Any) -> dict[str, Any]:
-        stimuli = fixation_stimuli(
-            win, FIXATION_OUTER, FIXATION_INNER, FIXATION_INNER_DOT
-        )
+        stimuli = fixation_stimuli(win, self.fixation_radius)
         shape_kwargs = {"win": win, "units": "deg", "autoLog": False}
         stimuli.update(
             {
                 "circle": visual.Circle(
                     **shape_kwargs,
-                    radius=STIMULUS_SIZE_DEGREES / 2,
+                    radius=self.stimulus_size_degrees / 2,
                 ),
                 "line": visual.ShapeStim(
                     **shape_kwargs,
                     vertices=line_vertices(),
-                    size=(STIMULUS_SIZE_DEGREES, OVERLAY_THICKNESS_DEGREES),
+                    size=(self.stimulus_size_degrees, OVERLAY_THICKNESS_DEGREES),
                     fillColor="black",
                     lineColor="black",
                     lineWidth=0,
@@ -51,7 +63,7 @@ class CircleLinesStimulus:
                 "ring_outer": visual.Circle(
                     **shape_kwargs,
                     radius=(
-                        EXPOSED_LINE_LENGTH_DEGREES / (2 * np.pi)
+                        self.exposed_line_length_degrees / (2 * np.pi)
                         + OVERLAY_THICKNESS_DEGREES / 2
                     ),
                     fillColor="black",
@@ -61,7 +73,7 @@ class CircleLinesStimulus:
                 "ring_inner": visual.Circle(
                     **shape_kwargs,
                     radius=(
-                        EXPOSED_LINE_LENGTH_DEGREES / (2 * np.pi)
+                        self.exposed_line_length_degrees / (2 * np.pi)
                         - OVERLAY_THICKNESS_DEGREES / 2
                     ),
                     lineColor="black",
@@ -73,7 +85,7 @@ class CircleLinesStimulus:
         return stimuli
 
     def preview_stimuli(self, win: Any, shrinkage: float = 3) -> None:
-        preview_size = STIMULUS_SIZE_DEGREES / shrinkage
+        preview_size = self.stimulus_size_degrees / shrinkage
         position_offset = preview_size / 2 + 1
         positions = [
             (-position_offset, position_offset),
@@ -81,8 +93,8 @@ class CircleLinesStimulus:
             (-position_offset, -position_offset),
             (position_offset, -position_offset),
         ]
-        color_angle, conjunction_color_angle = COLOR_VALUES
-        orientation_angle, conjunction_orientation_angle = ORI_VALUES
+        color_angle, conjunction_color_angle = self.color_values
+        orientation_angle, conjunction_orientation_angle = self.ori_values
         gray_rgb = self.converter.neutral_rgb(CIELAB_L)
         preview_specs = [
             ("placeholder", gray_rgb, 0.0),
@@ -125,7 +137,7 @@ class CircleLinesStimulus:
                 )
                 stimulus = [circle, overlay]
             else:
-                preview_exposed_length = EXPOSED_LINE_LENGTH_DEGREES / shrinkage
+                preview_exposed_length = self.exposed_line_length_degrees / shrinkage
                 centerline_radius = preview_exposed_length / (2 * np.pi)
                 ring_outer = visual.Circle(
                     win,
@@ -194,10 +206,10 @@ class CircleLinesStimulus:
             (-4.5, -3.5),
             (4.5, -3.5),
         ]
-        example_circle_diameter = STIMULUS_SIZE_DEGREES / shrinkage
+        example_circle_diameter = self.stimulus_size_degrees / shrinkage
         example_circle_radius = example_circle_diameter / 2
         example_line_thickness = OVERLAY_THICKNESS_DEGREES / shrinkage
-        example_exposed_length = EXPOSED_LINE_LENGTH_DEGREES / shrinkage
+        example_exposed_length = self.exposed_line_length_degrees / shrinkage
         example_ring_centerline_radius = example_exposed_length / (2 * np.pi)
         example_ring_outer_radius = (
             example_ring_centerline_radius + example_line_thickness / 2
@@ -206,24 +218,34 @@ class CircleLinesStimulus:
             example_ring_centerline_radius - example_line_thickness / 2
         )
         gray = self.converter.neutral_rgb(CIELAB_L)
-        color_before = self.converter([COLOR_VALUES[0]])[0]
-        color_after = self.converter([COLOR_VALUES[0] + COLOR_CHANGE])[0]
+        color_before = self.converter([self.color_values[0]])[0]
+        color_after = self.converter([self.color_values[0] + self.color_change])[0]
         cards: list[tuple[str, list[Any], list[Any]]] = []
 
         examples = (
-            ("Orientation", "orientation", gray, (ORI_VALUES[0], ORI_VALUES[0] + 20)),
-            ("Color", "color", color_before, (COLOR_VALUES[0], COLOR_VALUES[0] + 20)),
+            (
+                "Orientation",
+                "orientation",
+                gray,
+                (self.ori_values[0], self.ori_values[0] + self.ori_change),
+            ),
+            (
+                "Color",
+                "color",
+                color_before,
+                (self.color_values[0], self.color_values[0] + self.color_change),
+            ),
             (
                 "Conjunction: orientation",
                 "conjunction_orientation",
                 color_before,
-                (ORI_VALUES[0], ORI_VALUES[0] + 20),
+                (self.ori_values[0], self.ori_values[0] + self.ori_change),
             ),
             (
                 "Conjunction: color",
                 "conjunction_color",
                 color_before,
-                (COLOR_VALUES[0], COLOR_VALUES[0] + 20),
+                (self.color_values[0], self.color_values[0] + self.color_change),
             ),
         )
 

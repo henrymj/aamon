@@ -8,17 +8,7 @@ from psychopy import visual
 from aamon.color_utils import CIELAB_L, ColorConverter
 from ._common import fixation_stimuli, show_change_examples, show_preview
 
-ORI_VALUES = (45, 135)
-COLOR_VALUES = (30, 170)
-COLOR_CHANGE = 20
-STIMULUS_SIZE_DEGREES = 6.0
 ELLIPSE_ASPECT_RATIO = 3.0
-ELLIPSE_MAJOR_DIAMETER = STIMULUS_SIZE_DEGREES
-ELLIPSE_MINOR_DIAMETER = ELLIPSE_MAJOR_DIAMETER / ELLIPSE_ASPECT_RATIO
-CIRLCE_RADIUS = np.sqrt(ELLIPSE_MAJOR_DIAMETER * ELLIPSE_MINOR_DIAMETER / 4)
-CIRCLE_DIAMETER = 2 * CIRLCE_RADIUS
-
-FIXATION_RADIUS = 0.05
 
 
 def ellipse_vertices(edges: int = 128) -> list[tuple[float, float]]:
@@ -29,11 +19,33 @@ def ellipse_vertices(edges: int = 128) -> list[tuple[float, float]]:
 
 
 class EllipsesStimulus:
-    def __init__(self, converter: ColorConverter) -> None:
+    def __init__(
+        self,
+        converter: ColorConverter,
+        *,
+        ori_values: tuple[int, int],
+        color_values: tuple[int, int],
+        ori_change: float,
+        color_change: float,
+        stimulus_size_degrees: float,
+        fixation_radius: float,
+    ) -> None:
         self.converter = converter
+        self.ori_values = ori_values
+        self.color_values = color_values
+        self.ori_change = ori_change
+        self.color_change = color_change
+        self.stimulus_size_degrees = stimulus_size_degrees
+        self.fixation_radius = fixation_radius
+        self.ellipse_major_diameter = stimulus_size_degrees
+        self.ellipse_minor_diameter = self.ellipse_major_diameter / ELLIPSE_ASPECT_RATIO
+        self.circle_radius = np.sqrt(
+            self.ellipse_major_diameter * self.ellipse_minor_diameter / 4
+        )
+        self.circle_diameter = 2 * self.circle_radius
 
     def init_stimuli(self, win: Any) -> dict[str, Any]:
-        stimuli = fixation_stimuli(win, FIXATION_RADIUS)
+        stimuli = fixation_stimuli(win, self.fixation_radius)
         gray = self.converter.neutral_rgb(CIELAB_L)
         shape_kwargs = {"win": win, "units": "deg", "autoLog": False}
         stimuli.update(
@@ -41,30 +53,36 @@ class EllipsesStimulus:
                 "orientation": visual.ShapeStim(
                     **shape_kwargs,
                     vertices=ellipse_vertices(),
-                    size=(ELLIPSE_MAJOR_DIAMETER, ELLIPSE_MINOR_DIAMETER),
-                    lineWidth=0,
+                    size=(self.ellipse_major_diameter, self.ellipse_minor_diameter),
+                    lineWidth=5,
+                    lineColor="black",
                 ),
                 "color": visual.Circle(
                     **shape_kwargs,
-                    radius=CIRCLE_DIAMETER / 2,
+                    radius=self.circle_diameter / 2,
+                    lineWidth=5,
+                    lineColor="black",
                 ),
                 "placeholder": visual.Circle(
                     **shape_kwargs,
-                    radius=CIRCLE_DIAMETER / 2,
+                    radius=self.circle_diameter / 2,
+                    lineWidth=5,
+                    lineColor="black",
                 ),
                 "conjunction": visual.ShapeStim(
                     **shape_kwargs,
                     vertices=ellipse_vertices(),
-                    size=(ELLIPSE_MAJOR_DIAMETER, ELLIPSE_MINOR_DIAMETER),
-                    lineWidth=0,
+                    size=(self.ellipse_major_diameter, self.ellipse_minor_diameter),
+                    lineWidth=5,
+                    lineColor="black",
                 ),
-                "ph_gray": gray,
+                "gray": gray,
             }
         )
         return stimuli
 
     def preview_stimuli(self, win: Any, shrinkage: float = 3) -> None:
-        preview_size = STIMULUS_SIZE_DEGREES / shrinkage
+        preview_size = self.stimulus_size_degrees / shrinkage
         offset = preview_size / 2 + 1
         positions = [
             (-offset, offset),
@@ -72,11 +90,11 @@ class EllipsesStimulus:
             (-offset, -offset),
             (offset, -offset),
         ]
-        color, conjunction_color = self.converter(COLOR_VALUES)
+        color, conjunction_color = self.converter(self.color_values)
         gray = self.converter.neutral_rgb(CIELAB_L)
-        orientation, conjunction_orientation = ORI_VALUES
+        orientation, conjunction_orientation = self.ori_values
         specs = [
-            (gray, 0.0, False),
+            (win.color, 0.0, False),
             (color, 0.0, False),
             (gray, orientation, True),
             (conjunction_color, conjunction_orientation, True),
@@ -88,34 +106,35 @@ class EllipsesStimulus:
                     win,
                     vertices=ellipse_vertices(),
                     size=(
-                        ELLIPSE_MAJOR_DIAMETER / shrinkage,
-                        ELLIPSE_MINOR_DIAMETER / shrinkage,
+                        self.ellipse_major_diameter / shrinkage,
+                        self.ellipse_minor_diameter / shrinkage,
                     ),
                     fillColor=color,
-                    lineColor=color,
                     colorSpace="rgb",
                     units="deg",
                     ori=angle,
                     pos=position,
-                    lineWidth=0,
+                    lineWidth=5,
+                    lineColor="black",
                     autoLog=False,
                 )
             else:
                 shape = visual.Circle(
                     win,
-                    radius=CIRCLE_DIAMETER / shrinkage / 2,
+                    radius=self.circle_diameter / shrinkage / 2,
                     fillColor=color,
-                    lineColor=color,
                     colorSpace="rgb",
                     units="deg",
                     edges=128,
                     pos=position,
+                    lineWidth=5,
+                    lineColor="black",
                     autoLog=False,
                 )
             fixation = (
                 visual.Circle(
                     win,
-                    radius=FIXATION_RADIUS / shrinkage,
+                    radius=self.fixation_radius / shrinkage,
                     fillColor="black",
                     lineColor="black",
                     units="deg",
@@ -130,21 +149,29 @@ class EllipsesStimulus:
     def display_change_examples(self, win: Any, shrinkage: float = 4) -> bool:
         card_positions = [(-4.5, 2.5), (4.5, 2.5), (-4.5, -3.5), (4.5, -3.5)]
         gray = self.converter.neutral_rgb(CIELAB_L)
-        before_color = self.converter([COLOR_VALUES[0]])[0]
-        after_color = self.converter([COLOR_VALUES[0] + COLOR_CHANGE])[0]
+        before_color = self.converter([self.color_values[0]])[0]
+        after_color = self.converter([self.color_values[0] + self.color_change])[0]
         cards: list[tuple[str, list[Any], list[Any]]] = []
         examples = (
-            ("Orientation", gray, (ORI_VALUES[0], ORI_VALUES[0] + 20)),
-            ("Color", before_color, (COLOR_VALUES[0], COLOR_VALUES[0] + 20)),
+            (
+                "Orientation",
+                gray,
+                (self.ori_values[0], self.ori_values[0] + self.ori_change),
+            ),
+            (
+                "Color",
+                before_color,
+                (self.color_values[0], self.color_values[0] + self.color_change),
+            ),
             (
                 "Conjunction: orientation",
                 before_color,
-                (ORI_VALUES[0], ORI_VALUES[0] + 20),
+                (self.ori_values[0], self.ori_values[0] - self.ori_change),
             ),
             (
                 "Conjunction: color",
                 before_color,
-                (COLOR_VALUES[0], COLOR_VALUES[0] + 20),
+                (self.color_values[0], self.color_values[0] + self.color_change),
             ),
         )
 
@@ -154,9 +181,9 @@ class EllipsesStimulus:
             before_x, after_x = card_x - 0.85, card_x + 0.85
             before_color = gray if index == 0 else example_color
             after_example_color = gray if index in (0, 2) else after_color
-            example_major = ELLIPSE_MAJOR_DIAMETER / shrinkage
-            example_minor = ELLIPSE_MINOR_DIAMETER / shrinkage
-            example_circle_radius = CIRCLE_DIAMETER / shrinkage / 2
+            example_major = self.ellipse_major_diameter / shrinkage
+            example_minor = self.ellipse_minor_diameter / shrinkage
+            example_circle_radius = self.circle_diameter / shrinkage / 2
             before = [
                 (
                     visual.Circle(
@@ -228,7 +255,7 @@ class EllipsesStimulus:
         stimulus = stimuli[stimuli["_feature"]]
         stimulus.ori = stimuli["_orientation"]
         stimulus.setFillColor(stimuli["_color"], colorSpace="rgb")
-        stimulus.setLineColor(stimuli["_color"], colorSpace="rgb")
+        # stimulus.setLineColor(stimuli["_color"], colorSpace="rgb")
         stimulus.draw()
 
 

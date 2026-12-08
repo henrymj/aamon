@@ -9,17 +9,9 @@ from psychopy.tools.arraytools import createLumPattern
 from aamon.color_utils import CIELAB_L, ColorConverter
 from ._common import fixation_stimuli, show_change_examples, show_preview
 
-ORI_VALUES = (45, 135)
 GRATING_SF = 1.5
 GRATING_PATTERN = "sqr"
 RADIAL_PHASE_CYCLES = 0.25
-COLOR_VALUES = (30, 170)
-COLOR_CHANGE = 20
-STIMULUS_SIZE_DEGREES = 6.0
-RADIAL_GRATING_CYCLES = GRATING_SF * STIMULUS_SIZE_DEGREES / 2
-FIXATION_OUTER = (
-    STIMULUS_SIZE_DEGREES / 2 * abs(RADIAL_PHASE_CYCLES) / RADIAL_GRATING_CYCLES
-)
 FIXATION_INNER = 0.1
 FIXATION_INNER_DOT = 0.05
 CUSTOM_TEXTURE_RESOLUTION_PIXELS = 512
@@ -31,14 +23,18 @@ def make_black_to_color_tex(color_rgb: np.ndarray) -> np.ndarray:
     return -1.0 + color_weight[..., None] * (color_rgb + 1.0)
 
 
-def make_black_to_color_radial_tex(color_rgb: np.ndarray) -> np.ndarray:
+def make_black_to_color_radial_tex(
+    color_rgb: np.ndarray, radial_grating_cycles: float
+) -> np.ndarray:
     coordinates = (
         (np.arange(CUSTOM_TEXTURE_RESOLUTION_PIXELS) + 0.5)
         / CUSTOM_TEXTURE_RESOLUTION_PIXELS
     ) * 2.0 - 1.0
     x, y = np.meshgrid(coordinates, coordinates)
     radius = np.sqrt(x**2 + y**2)
-    phase = 2 * np.pi * (RADIAL_GRATING_CYCLES * radius + RADIAL_PHASE_CYCLES)
+    phase = 2 * np.pi * (
+        radial_grating_cycles * radius + RADIAL_PHASE_CYCLES
+    )
     if GRATING_PATTERN == "sin":
         carrier = -np.sin(phase)
     elif GRATING_PATTERN == "sqr":
@@ -75,18 +71,37 @@ def set_stimulus(
 
 
 class NestedRingsStimulus:
-    fixation_outer = FIXATION_OUTER
-
-    def __init__(self, converter: ColorConverter) -> None:
+    def __init__(
+        self,
+        converter: ColorConverter,
+        *,
+        ori_values: tuple[int, int],
+        color_values: tuple[int, int],
+        ori_change: float,
+        color_change: float,
+        stimulus_size_degrees: float,
+        fixation_radius: float,
+    ) -> None:
         self.converter = converter
+        self.ori_values = ori_values
+        self.color_values = color_values
+        self.ori_change = ori_change
+        self.color_change = color_change
+        self.stimulus_size_degrees = stimulus_size_degrees
+        self.fixation_radius = fixation_radius
+        self.radial_grating_cycles = GRATING_SF * self.stimulus_size_degrees / 2
+        self.fixation_outer = (
+            self.stimulus_size_degrees
+            / 2
+            * abs(RADIAL_PHASE_CYCLES)
+            / self.radial_grating_cycles
+        )
         self.win: Any | None = None
         self.mask: np.ndarray | None = None
 
     def init_stimuli(self, win: Any) -> dict[str, Any]:
         self.win = win
-        stimuli = fixation_stimuli(
-            win, FIXATION_OUTER, FIXATION_INNER, FIXATION_INNER_DOT
-        )
+        stimuli = fixation_stimuli(win, self.fixation_radius)
         gray = self.converter.neutral_rgb(CIELAB_L)
         mask = make_symmetric_circle_mask()
         self.mask = mask
@@ -95,7 +110,7 @@ class NestedRingsStimulus:
             "tex": GRATING_PATTERN,
             "mask": mask,
             "sf": GRATING_SF,
-            "size": STIMULUS_SIZE_DEGREES,
+            "size": self.stimulus_size_degrees,
             "texRes": CUSTOM_TEXTURE_RESOLUTION_PIXELS,
             "units": "deg",
             "colorSpace": "rgb",
@@ -125,8 +140,8 @@ class NestedRingsStimulus:
                         dtype=float,
                     ),
                     mask=mask,
-                    sf=1.0 / STIMULUS_SIZE_DEGREES,
-                    size=STIMULUS_SIZE_DEGREES,
+                    sf=1.0 / self.stimulus_size_degrees,
+                    size=self.stimulus_size_degrees,
                     units="deg",
                     colorSpace="rgb",
                     color=(1.0, 1.0, 1.0),
@@ -143,8 +158,8 @@ class NestedRingsStimulus:
                         dtype=float,
                     ),
                     mask=mask,
-                    sf=1.0 / STIMULUS_SIZE_DEGREES,
-                    size=STIMULUS_SIZE_DEGREES,
+                    sf=1.0 / self.stimulus_size_degrees,
+                    size=self.stimulus_size_degrees,
                     units="deg",
                     colorSpace="rgb",
                     color=(1.0, 1.0, 1.0),
@@ -160,7 +175,7 @@ class NestedRingsStimulus:
         return stimuli
 
     def preview_stimuli(self, win: Any, shrinkage: float = 3) -> None:
-        preview_size = STIMULUS_SIZE_DEGREES / shrinkage
+        preview_size = self.stimulus_size_degrees / shrinkage
         offset = preview_size / 2 + 1
         positions = [
             (-offset, offset),
@@ -168,12 +183,18 @@ class NestedRingsStimulus:
             (-offset, -offset),
             (offset, -offset),
         ]
-        color, conjunction_color = self.converter(COLOR_VALUES)
+        color, conjunction_color = self.converter(self.color_values)
         gray = self.converter.neutral_rgb(CIELAB_L)
-        orientation, conjunction_orientation = ORI_VALUES
+        orientation, conjunction_orientation = self.ori_values
         specs = [
-            (make_black_to_color_radial_tex(gray), 0.0),
-            (make_black_to_color_radial_tex(color), 0.0),
+            (
+                make_black_to_color_radial_tex(gray, self.radial_grating_cycles),
+                0.0,
+            ),
+            (
+                make_black_to_color_radial_tex(color, self.radial_grating_cycles),
+                0.0,
+            ),
             (make_black_to_color_tex(gray), orientation),
             (make_black_to_color_tex(conjunction_color), conjunction_orientation),
         ]
@@ -196,7 +217,7 @@ class NestedRingsStimulus:
             fixation = (
                 visual.Circle(
                     win,
-                    radius=FIXATION_OUTER / shrinkage,
+                    radius=self.fixation_outer / shrinkage,
                     fillColor="black",
                     lineColor="black",
                     units="deg",
@@ -231,21 +252,29 @@ class NestedRingsStimulus:
     def display_change_examples(self, win: Any, shrinkage: float = 4) -> bool:
         card_positions = [(-4.5, 2.5), (4.5, 2.5), (-4.5, -3.5), (4.5, -3.5)]
         gray = self.converter.neutral_rgb(CIELAB_L)
-        before_color = self.converter([COLOR_VALUES[0]])[0]
-        after_color = self.converter([COLOR_VALUES[0] + COLOR_CHANGE])[0]
+        before_color = self.converter([self.color_values[0]])[0]
+        after_color = self.converter([self.color_values[0] + self.color_change])[0]
         cards: list[tuple[str, list[Any], list[Any]]] = []
         examples = (
-            ("Orientation", gray, (ORI_VALUES[0], ORI_VALUES[0] + 20)),
-            ("Color", before_color, (COLOR_VALUES[0], COLOR_VALUES[0] + 20)),
+            (
+                "Orientation",
+                gray,
+                (self.ori_values[0], self.ori_values[0] + self.ori_change),
+            ),
+            (
+                "Color",
+                before_color,
+                (self.color_values[0], self.color_values[0] + self.color_change),
+            ),
             (
                 "Conjunction: orientation",
                 before_color,
-                (ORI_VALUES[0], ORI_VALUES[0] + 20),
+                (self.ori_values[0], self.ori_values[0] + self.ori_change),
             ),
             (
                 "Conjunction: color",
                 before_color,
-                (COLOR_VALUES[0], COLOR_VALUES[0] + 20),
+                (self.color_values[0], self.color_values[0] + self.color_change),
             ),
         )
 
@@ -257,7 +286,7 @@ class NestedRingsStimulus:
             after_example_color = gray if index in (0, 2) else after_color
             before = []
             after = []
-            example_size = STIMULUS_SIZE_DEGREES / shrinkage
+            example_size = self.stimulus_size_degrees / shrinkage
 
             if index in (0, 2):
                 before_tex = make_black_to_color_tex(before_color)
@@ -265,13 +294,19 @@ class NestedRingsStimulus:
                 before_orientation = angles[0]
                 after_orientation = angles[1]
             elif index == 1:
-                before_tex = make_black_to_color_radial_tex(before_color)
-                after_tex = make_black_to_color_radial_tex(after_example_color)
+                before_tex = make_black_to_color_radial_tex(
+                    before_color, self.radial_grating_cycles
+                )
+                after_tex = make_black_to_color_radial_tex(
+                    after_example_color, self.radial_grating_cycles
+                )
                 before_orientation = 0
                 after_orientation = 0
             else:
                 before_tex = make_black_to_color_tex(before_color)
-                after_tex = make_black_to_color_radial_tex(after_example_color)
+                after_tex = make_black_to_color_radial_tex(
+                    after_example_color, self.radial_grating_cycles
+                )
                 before_orientation = angles[0]
                 after_orientation = 0
 
@@ -315,7 +350,7 @@ class NestedRingsStimulus:
         self, stimuli: dict[str, Any], feature: str, color: Any, orientation: float
     ) -> None:
         texture = (
-            make_black_to_color_radial_tex(color)
+            make_black_to_color_radial_tex(color, self.radial_grating_cycles)
             if feature in {"color", "placeholder"}
             else make_black_to_color_tex(color)
         )
@@ -324,8 +359,8 @@ class NestedRingsStimulus:
                 win=self.win,
                 tex=texture,
                 mask=self.mask,
-                sf=1.0 / STIMULUS_SIZE_DEGREES,
-                size=STIMULUS_SIZE_DEGREES,
+                sf=1.0 / self.stimulus_size_degrees,
+                size=self.stimulus_size_degrees,
                 units="deg",
                 colorSpace="rgb",
                 color=(1.0, 1.0, 1.0),
@@ -339,7 +374,7 @@ class NestedRingsStimulus:
                 tex=texture,
                 mask=self.mask,
                 sf=GRATING_SF,
-                size=STIMULUS_SIZE_DEGREES,
+                size=self.stimulus_size_degrees,
                 texRes=CUSTOM_TEXTURE_RESOLUTION_PIXELS,
                 units="deg",
                 colorSpace="rgb",
