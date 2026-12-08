@@ -39,11 +39,11 @@ FIXATION_BASELINE_MAX_SCALE = 1.5
 FIXATION_BASELINE_PIVOT = 0.2
 
 ORI_VALUES = (45, 135)
-ORI_JITTER = 20
-ORI_CHANGE = 20
+ORI_JITTER = 30
+ORI_CHANGE = 15
 COLOR_VALUES = (30, 170)
-COLOR_JITTER = 20
-COLOR_CHANGE = 20
+COLOR_JITTER = 35
+COLOR_CHANGE = 17.5
 TRIGGER_KEY = "5"
 MATCH_KEY = "1"
 MISMATCH_KEY = "2"
@@ -53,11 +53,33 @@ MONITOR_WIDTH_CENTIMETERS = 30.3
 VIEWING_DISTANCE_CENTIMETERS = 60.0
 SCREEN_SIZE_PIXELS = (1512, 982)
 # TODO: Remove this pilot-only color constant after piloting.
-WINDOW_BACKGROUND_RGB = (-0.25, -0.25, -0.25)
+WINDOW_BACKGROUND_RGB = (-0.75, -0.75, -0.75)  # (-0.5, -0.5, -0.5)
 
 
 def frames_for(seconds: float, refresh_hz: float) -> int:
     return max(0, round(seconds * refresh_hz))
+
+
+def choose_bounded_change(
+    current_angle: float,
+    center_angle: float,
+    jitter: int,
+    change: float,
+    rng: np.random.Generator,
+) -> float:
+    lower_bound = center_angle - jitter
+    upper_bound = center_angle + jitter
+    candidates = [
+        candidate
+        for candidate in (current_angle - change, current_angle + change)
+        if lower_bound <= candidate <= upper_bound
+    ]
+    if not candidates:
+        raise ValueError(
+            f"No valid change from {current_angle} within "
+            f"the range [{lower_bound}, {upper_bound}]."
+        )
+    return float(rng.choice(candidates))
 
 
 def draw_fixation(stimuli: dict[str, Any], phase: str, scale: float = 1.0) -> None:
@@ -165,11 +187,21 @@ def expand_schedule(
             trial["test_orientation"] = trial[f"stim{source_index}_orientation"]
             if trial["test_change"]:
                 if test_feature == "color":
-                    trial["test_color_angle"] += rng.choice(
-                        (-COLOR_CHANGE, COLOR_CHANGE)
+                    trial["test_color_angle"] = choose_bounded_change(
+                        trial["test_color_angle"],
+                        color_angles[trial[f"stim{source_index}_color"]],
+                        COLOR_JITTER,
+                        COLOR_CHANGE,
+                        rng,
                     )
                 else:
-                    trial["test_orientation"] += rng.choice((-ORI_CHANGE, ORI_CHANGE))
+                    trial["test_orientation"] = choose_bounded_change(
+                        trial["test_orientation"],
+                        orientation_angles[trial[f"stim{source_index}_ori"]],
+                        ORI_JITTER,
+                        ORI_CHANGE,
+                        rng,
+                    )
             trial["test_color_rgb"] = (
                 angle_to_rgb(trial["test_color_angle"])
                 if test_feature == "color"
