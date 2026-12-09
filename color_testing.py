@@ -15,11 +15,9 @@ from aamon.color_utils import (
 )
 
 from wm_obfi_task import (
-    STIMULUS_SIZE_DEGREES,
     COLOR_VALUES,
     COLOR_JITTER,
-    VIEWING_DISTANCE_CENTIMETERS,
-    MONITOR_WIDTH_CENTIMETERS,
+    STIM_SIZE_PIX,
     SCREEN_SIZE_PIXELS,
     WINDOW_BACKGROUND_RGB,
 )
@@ -29,15 +27,6 @@ NEW_STIM_KEY = "1"
 NEW_PARAM_KEY = "2"
 
 angle_vec = np.arange(0, 360)
-
-
-def make_monitor(width, distance, pixels) -> monitors.Monitor:
-    monitor = monitors.Monitor("")
-    monitor.setWidth(width)
-    monitor.setDistance(distance)
-    scalar = 2 if sys.platform == "darwin" else 1
-    monitor.setSizePix([int(pixel * scalar) for pixel in pixels])
-    return monitor
 
 
 # set up modifiable parameters for the loop
@@ -50,10 +39,7 @@ red = COLOR_VALUES[0]
 green = COLOR_VALUES[1]
 jitter = COLOR_JITTER
 background = WINDOW_BACKGROUND_RGB
-stim_size = STIMULUS_SIZE_DEGREES
-monitor_width = MONITOR_WIDTH_CENTIMETERS
-viewing_distance = VIEWING_DISTANCE_CENTIMETERS
-pixels = SCREEN_SIZE_PIXELS
+stim_size = STIM_SIZE_PIX
 
 fields = {
     "Color conversion": color_converters,
@@ -65,10 +51,6 @@ fields = {
     "GREEN": green,
     "JITTER": jitter,
     "background (r,g,b)": ",".join(str(c) for c in background),
-    "Stimulus size (deg)": stim_size,
-    "Monitor width (cm)": monitor_width,
-    "Monitor distance (cm)": viewing_distance,
-    "Pixels (x,y)": ",".join(str(p) for p in pixels),
 }
 dialog = gui.DlgFromDict(fields, title="ObFi", sortKeys=False)
 
@@ -78,13 +60,9 @@ if not dialog.OK:
 
 win = visual.Window(
     fullscr=True,
-    monitor=make_monitor(
-        fields["Monitor width (cm)"],
-        fields["Monitor distance (cm)"],
-        [int(p) for p in fields["Pixels (x,y)"].split(",")],
-    ),
-    size=[int(p) for p in fields["Pixels (x,y)"].split(",")],
-    units="deg",
+    monitor="testMonitor",
+    size=SCREEN_SIZE_PIXELS,
+    units="pix",
     color=[float(c) for c in fields["background (r,g,b)"].split(",")],
     waitBlanking=True,
     useRetina=True,
@@ -103,28 +81,28 @@ curr_rgb = converter([curr_angle])[0]
 while True:
     visual.Circle(
         win,
-        radius=fields["Stimulus size (deg)"] / 2,
+        radius=stim_size / 2,
         fillColor=curr_rgb,
         lineWidth=5,
         lineColor="black",
-        units="deg",
+        units="pix",
         edges=128,
         autoLog=False,
     ).draw()
 
     # draw a cirlce of tiny dots around the edge of the stimulus circle to show the color wheel
     angles_rgb = converter(angle_vec)
-    xs = np.cos(np.radians(angle_vec)) * (fields["Stimulus size (deg)"] + 1) / 2
-    ys = np.sin(np.radians(angle_vec)) * (fields["Stimulus size (deg)"] + 1) / 2
+    xs = np.cos(np.radians(angle_vec)) * (stim_size + 20) / 2
+    ys = np.sin(np.radians(angle_vec)) * (stim_size + 20) / 2
     ElementArrayStim(
         win,
         nElements=len(angle_vec),
         xys=np.column_stack((xs, ys)),
-        sizes=0.1,
+        sizes=10,
         elementTex=None,
         elementMask="circle",
         colors=angles_rgb,
-        units="deg",
+        units="pix",
         autoLog=False,
     ).draw()
 
@@ -147,13 +125,9 @@ while True:
 
         win = visual.Window(
             fullscr=True,
-            monitor=make_monitor(
-                fields["Monitor width (cm)"],
-                fields["Monitor distance (cm)"],
-                [int(p) for p in fields["Pixels (x,y)"].split(",")],
-            ),
-            size=[int(p) for p in fields["Pixels (x,y)"].split(",")],
-            units="deg",
+            monitor="scanner",
+            size=SCREEN_SIZE_PIXELS,
+            units="pix",
             color=[float(c) for c in fields["background (r,g,b)"].split(",")],
             waitBlanking=True,
             useRetina=True,

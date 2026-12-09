@@ -33,8 +33,8 @@ N_LONG_ITIS = 3
 POST_RUN_WAIT = 8.0  # Counts as last long ITI for ITI assignment (N_LONG_ITIS + 1)
 PRE_RUN_WAIT = 4.0
 
-STIMULUS_SIZE_DEGREES = 6.0
-FIXATION_RADIUS = 0.1
+STIM_SIZE_PIX = 750  # longest axis
+FIXATION_RADIUS = 10
 FIXATION_BASELINE_START_SCALE = 0.5
 FIXATION_BASELINE_MAX_SCALE = 1.5
 FIXATION_BASELINE_PIVOT = 0.2
@@ -50,9 +50,9 @@ MATCH_KEY = "1"
 MISMATCH_KEY = "2"
 OUTPUT_DIR = Path("data")
 RANDOM_SEED: int | None = None
-MONITOR_WIDTH_CENTIMETERS = 30.3
-VIEWING_DISTANCE_CENTIMETERS = 60.0
-SCREEN_SIZE_PIXELS = (1512, 982)
+# MONITOR_WIDTH_CENTIMETERS = 30.3
+# VIEWING_DISTANCE_CENTIMETERS = 60.0
+SCREEN_SIZE_PIXELS = (1280, 1024)  # 1280, 1024 (scanner) 1512, 982 (laptop)
 WINDOW_BACKGROUND_RGB = (-0.75, -0.75, -0.75)  # (-0.5, -0.5, -0.5)
 
 
@@ -702,9 +702,9 @@ def show_practice_instructions(
     instruction = visual.TextStim(
         win,
         text=f"{text}\n\nPress 'c' to continue.",
-        height=0.5,
-        wrapWidth=12,
-        units="deg",
+        height=50,
+        wrapWidth=900,
+        units="pix",
         alignText="center",
         anchorVert="center",
     )
@@ -789,9 +789,9 @@ def show_practice_options(
             "Press 2 to run practice part 2.\n"
             "Press 's' to skip the rest of practice."
         ),
-        height=0.5,
-        wrapWidth=12,
-        units="deg",
+        height=50,
+        wrapWidth=900,
+        units="pix",
         alignText="center",
         anchorVert="center",
     )
@@ -910,15 +910,6 @@ def run_trial(
     return trial
 
 
-def make_monitor() -> monitors.Monitor:
-    monitor = monitors.Monitor("")
-    monitor.setWidth(MONITOR_WIDTH_CENTIMETERS)
-    monitor.setDistance(VIEWING_DISTANCE_CENTIMETERS)
-    scalar = 2 if sys.platform == "darwin" else 1
-    monitor.setSizePix([int(pixel * scalar) for pixel in SCREEN_SIZE_PIXELS])
-    return monitor
-
-
 def set_kb(kind: str) -> keyboard.Keyboard:
     device = -1
     if kind == "button_box":
@@ -948,9 +939,9 @@ def show_ready_screen(
     text = visual.TextStim(
         win,
         text=message,
-        height=0.6,
-        wrapWidth=12,
-        units="deg",
+        height=50,
+        wrapWidth=900,
+        units="pix",
         alignText="center",
         anchorVert="center",
     )
@@ -969,9 +960,9 @@ def display_feedback(win: Any, kb: keyboard.Keyboard, run, accuracy: float) -> N
     text = visual.TextStim(
         win,
         text=f"Run {run}\n\nAccuracy: {accuracy:.2%}\n\nTake a short break.\n\nWhen ready, press the Left button\n\n{presses_remaining} times.",
-        height=0.5,
-        wrapWidth=8,
-        units="deg",
+        height=50,
+        wrapWidth=900,
+        units="pix",
     )
     kb.clearEvents()
     while True:
@@ -1012,7 +1003,7 @@ def main() -> None:
         color_values=COLOR_VALUES,
         ori_change=ORI_CHANGE,
         color_change=COLOR_CHANGE,
-        stimulus_size_degrees=STIMULUS_SIZE_DEGREES,
+        stim_size_pix=STIM_SIZE_PIX,
         fixation_radius=FIXATION_RADIUS,
     )
     angle_to_rgb = converter.angle_to_rgb
@@ -1023,9 +1014,9 @@ def main() -> None:
     prepare_run_structures(subject, start_run, rng, angle_to_rgb)
     win = visual.Window(
         fullscr=True,
-        monitor=make_monitor(),
+        monitor="testMonitor",
         size=SCREEN_SIZE_PIXELS,
-        units="deg",
+        units="pix",
         color=WINDOW_BACKGROUND_RGB,
         waitBlanking=True,
         useRetina=True,
