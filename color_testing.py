@@ -119,6 +119,13 @@ while True:
         curr_rgb = converter([curr_angle])[0]
 
     elif kb.getKeys(keyList=[NEW_PARAM_KEY], waitRelease=True):
+        curr_converter = fields["Color conversion"]
+        color_converters.remove(curr_converter)
+        color_converters.insert(
+            0, curr_converter
+        )  # move the current converter to the front of the list so it is selected by default in the dialog
+        fields["Color conversion"] = color_converters
+
         win.close()
 
         dialog = gui.DlgFromDict(fields, title="ObFi", sortKeys=False)
