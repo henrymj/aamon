@@ -76,7 +76,12 @@ curr_color_jitter = np.random.uniform(-fields["JITTER"], fields["JITTER"] + 1, s
     0
 ]
 curr_angle = (curr_color + curr_color_jitter) % 360
-curr_rgb = converter([curr_angle])[0]
+curr_rgb = converter(
+    [curr_angle],
+    CIELAB_L=fields["CIELAB_L"],
+    CIELAB_A=fields["CIELAB_A"],
+    CIELAB_B=fields["CIELAB_B"],
+)[0]
 
 while True:
     visual.Circle(
@@ -91,7 +96,12 @@ while True:
     ).draw()
 
     # draw a cirlce of tiny dots around the edge of the stimulus circle to show the color wheel
-    angles_rgb = converter(angle_vec)
+    angles_rgb = converter(
+        angle_vec,
+        CIELAB_L=fields["CIELAB_L"],
+        CIELAB_A=fields["CIELAB_A"],
+        CIELAB_B=fields["CIELAB_B"],
+    )
     xs = np.cos(np.radians(angle_vec)) * (stim_size + 20) / 2
     ys = np.sin(np.radians(angle_vec)) * (stim_size + 20) / 2
     ElementArrayStim(
@@ -116,7 +126,12 @@ while True:
             -fields["JITTER"], fields["JITTER"] + 1, size=1
         )[0]
         curr_angle = (curr_color + curr_color_jitter) % 360
-        curr_rgb = converter([curr_angle])[0]
+        curr_rgb = converter(
+            [curr_angle],
+            CIELAB_L=fields["CIELAB_L"],
+            CIELAB_A=fields["CIELAB_A"],
+            CIELAB_B=fields["CIELAB_B"],
+        )[0]
 
     elif kb.getKeys(keyList=[NEW_PARAM_KEY], waitRelease=True):
         curr_converter = fields["Color conversion"]
@@ -127,8 +142,9 @@ while True:
         fields["Color conversion"] = color_converters
 
         win.close()
-
+        # update the parameters
         dialog = gui.DlgFromDict(fields, title="ObFi", sortKeys=False)
+        converter = COLOR_CONVERTERS[fields["Color conversion"]]
 
         win = visual.Window(
             fullscr=True,
@@ -140,6 +156,7 @@ while True:
             useRetina=True,
         )
         win.mouseVisible = False
+
     elif kb.getKeys(keyList=["escape"], waitRelease=True):
         win.mouseVisible = True
         win.close()

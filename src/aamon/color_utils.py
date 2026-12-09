@@ -8,10 +8,10 @@ import numpy as np
 import psychopy.tools.colorspacetools as cst
 
 # 54, 18, -9 from Adam et al., 2017; 70, 21.5, 11.5 from Schurgin et al., 2020
-CIELAB_L = 54  # 70.0
-CIELAB_A = 18  # 21.5
-CIELAB_B = -8  # 11.5
-CIELAB_RADIUS = 49
+CIELAB_L = 35  # 70.0
+CIELAB_A = 15  # 21.5
+CIELAB_B = -15  # 11.5
+CIELAB_RADIUS = 40
 
 CIELAB_C = 35  # set for LinearAddWhiteScale converter
 
@@ -24,8 +24,8 @@ class ColorConverter:
     angle_to_rgb: AngleToRgb
     neutral_rgb: NeutralRgb
 
-    def __call__(self, angle_vec: Any) -> np.ndarray:
-        return self.angle_to_rgb(angle_vec)
+    def __call__(self, angle_vec: Any, **kwargs) -> np.ndarray:
+        return self.angle_to_rgb(angle_vec, **kwargs)
 
 
 def schurgin_angle_to_rgb(
@@ -258,8 +258,8 @@ def _linear_add_white_scale_neutral_rgb(lightness: float) -> np.ndarray:
 
 
 COLOR_CONVERTERS: dict[str, ColorConverter] = {
-    "Psychopy_sRGB": _make_cielab_converter(psychopy_srgb_angle_to_rgb),
     "Schurgin": _make_cielab_converter(schurgin_angle_to_rgb),
+    "Psychopy_sRGB": _make_cielab_converter(psychopy_srgb_angle_to_rgb),
     "Psychopy_rec709": _make_cielab_converter(psychopy_rec709_angle_to_rgb),
     "Psychopy_Linear": _make_cielab_converter(psychopy_linear_angle_to_rgb),
     "LinearAddWhiteScale": ColorConverter(
