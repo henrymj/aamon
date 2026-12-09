@@ -8,10 +8,7 @@ from psychopy import visual
 from aamon.color_utils import CIELAB_L, ColorConverter
 from ._common import fixation_stimuli, show_change_examples, show_preview
 
-OVERLAY_THICKNESS_PIX = 10
-FIXATION_OUTER = 0.2
-FIXATION_INNER = 0.1
-FIXATION_INNER_DOT = 0.05
+OVERLAY_THICKNESS_PIX = 5
 
 
 def line_vertices() -> list[tuple[float, float]]:
@@ -19,8 +16,6 @@ def line_vertices() -> list[tuple[float, float]]:
 
 
 class CircleLinesStimulus:
-    fixation_outer = FIXATION_OUTER
-
     def __init__(
         self,
         converter: ColorConverter,
@@ -39,7 +34,7 @@ class CircleLinesStimulus:
         self.color_change = color_change
         self.stim_size_pix = stim_size_pix
         self.fixation_radius = fixation_radius
-        self.exposed_line_length_pix = self.stim_size_pix - 2 * FIXATION_OUTER
+        self.exposed_line_length_pix = self.stim_size_pix - 2 * fixation_radius
 
     def init_stimuli(self, win: Any) -> dict[str, Any]:
         stimuli = fixation_stimuli(win, self.fixation_radius)
@@ -163,27 +158,7 @@ class CircleLinesStimulus:
             fixation = (
                 visual.Circle(
                     win,
-                    radius=FIXATION_OUTER / shrinkage,
-                    fillColor="black",
-                    lineColor="black",
-                    units="pix",
-                    edges=64,
-                    pos=position,
-                    autoLog=False,
-                ),
-                visual.Circle(
-                    win,
-                    radius=FIXATION_INNER / shrinkage,
-                    fillColor="white",
-                    lineColor="white",
-                    units="pix",
-                    edges=64,
-                    pos=position,
-                    autoLog=False,
-                ),
-                visual.Circle(
-                    win,
-                    radius=FIXATION_INNER_DOT / shrinkage,
+                    radius=self.fixation_radius / shrinkage,
                     fillColor="black",
                     lineColor="black",
                     units="pix",
@@ -202,7 +177,7 @@ class CircleLinesStimulus:
             (-450, -350),
             (450, -350),
         ]
-        example_circle_diameter = self.stimulus_size_pix / shrinkage
+        example_circle_diameter = self.stim_size_pix / shrinkage
         example_circle_radius = example_circle_diameter / 2
         example_line_thickness = OVERLAY_THICKNESS_PIX / shrinkage
         example_exposed_length = self.exposed_line_length_pix / shrinkage
