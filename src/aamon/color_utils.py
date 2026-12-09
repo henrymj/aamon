@@ -7,9 +7,10 @@ from typing import Any
 import numpy as np
 import psychopy.tools.colorspacetools as cst
 
-CIELAB_L = 70.0
-CIELAB_A = 21.5
-CIELAB_B = 11.5
+# 54, 18, -9 from Adam et al., 2017; 70, 21.5, 11.5 from Schurgin et al., 2020
+CIELAB_L = 54  # 70.0
+CIELAB_A = 18  # 21.5
+CIELAB_B = -8  # 11.5
 CIELAB_RADIUS = 49
 
 CIELAB_C = 35  # set for LinearAddWhiteScale converter
