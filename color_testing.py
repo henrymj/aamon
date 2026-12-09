@@ -3,6 +3,7 @@ import pandas as pd
 import sys
 from psychopy import core, gui, monitors, visual
 from psychopy.hardware import keyboard
+from psychopy.visual.elementarray import ElementArrayStim
 
 from aamon.color_utils import (
     COLOR_CONVERTERS,
@@ -27,7 +28,7 @@ from wm_obfi_task import (
 NEW_STIM_KEY = "1"
 NEW_PARAM_KEY = "2"
 
-angle_vec = np.arange(0, 360, 2)
+angle_vec = np.arange(0, 360)
 
 
 def make_monitor(width, distance, pixels) -> monitors.Monitor:
@@ -113,19 +114,19 @@ while True:
 
     # draw a cirlce of tiny dots around the edge of the stimulus circle to show the color wheel
     angles_rgb = converter(angle_vec)
-    for angle, rgb in zip(angle_vec, angles_rgb):
-        x = np.cos(np.radians(angle)) * (fields["Stimulus size (deg)"] + 1) / 2
-        y = np.sin(np.radians(angle)) * (fields["Stimulus size (deg)"] + 1) / 2
-        visual.Circle(
-            win,
-            radius=0.05,
-            fillColor=rgb,
-            lineColor=rgb,
-            units="deg",
-            pos=(x, y),
-            edges=128,
-            autoLog=False,
-        ).draw()
+    xs = np.cos(np.radians(angle_vec)) * (fields["Stimulus size (deg)"] + 1) / 2
+    ys = np.sin(np.radians(angle_vec)) * (fields["Stimulus size (deg)"] + 1) / 2
+    ElementArrayStim(
+        win,
+        nElements=len(angle_vec),
+        xys=np.column_stack((xs, ys)),
+        sizes=0.1,
+        elementTex=None,
+        elementMask="circle",
+        colors=angles_rgb,
+        units="deg",
+        autoLog=False,
+    ).draw()
 
     win.flip()
 
