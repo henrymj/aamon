@@ -176,10 +176,10 @@ class CircleLinesStimulus:
             offset_shift = 85
         elif self.stim_size_units == "height":
             card_positions = [
-                (-0.25, 0.25),
-                (0.25, 0.25),
-                (-0.25, -0.25),
-                (0.25, -0.25),
+                (-0.45, 0.25),
+                (0.45, 0.25),
+                (-0.45, -0.25),
+                (0.45, -0.25),
             ]
             offset_shift = 0.05
         example_circle_diameter = self.stim_size / shrinkage

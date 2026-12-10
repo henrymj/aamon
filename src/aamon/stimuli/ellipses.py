@@ -154,12 +154,12 @@ class EllipsesStimulus:
             offset_shift = 85
         elif self.stim_size_units == "height":
             card_positions = [
-                (-0.25, 0.25),
-                (0.25, 0.25),
-                (-0.25, -0.25),
-                (0.25, -0.25),
+                (-0.45, 0.25),
+                (0.45, 0.25),
+                (-0.45, -0.25),
+                (0.45, -0.25),
             ]
-            offset_shift = 0.05
+            offset_shift = 0.1
         gray = self.converter.neutral_rgb
         before_color = self.converter([self.color_values[0]])[0]
         after_color = self.converter([self.color_values[0] + self.color_change])[0]
