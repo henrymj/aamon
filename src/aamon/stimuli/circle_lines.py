@@ -8,7 +8,7 @@ from psychopy import visual
 from aamon.color_utils import ColorConverter
 from ._common import fixation_stimuli, show_change_examples, show_preview
 
-OVERLAY_THICKNESS_PIX = 5
+OVERLAY_THICKNESS = 0.05
 
 
 def line_vertices() -> list[tuple[float, float]]:
@@ -24,7 +24,8 @@ class CircleLinesStimulus:
         color_values: tuple[int, int],
         ori_change: float,
         color_change: float,
-        stim_size_pix: float,
+        stim_size: float,
+        stim_size_units: str,
         fixation_radius: float,
     ) -> None:
         self.converter = converter
@@ -32,23 +33,24 @@ class CircleLinesStimulus:
         self.color_values = color_values
         self.ori_change = ori_change
         self.color_change = color_change
-        self.stim_size_pix = stim_size_pix
+        self.stim_size = stim_size
+        self.stim_size_units = stim_size_units
         self.fixation_radius = fixation_radius
-        self.exposed_line_length_pix = self.stim_size_pix - 2 * fixation_radius
+        self.exposed_line_length = self.stim_size - 2 * fixation_radius
 
     def init_stimuli(self, win: Any) -> dict[str, Any]:
         stimuli = fixation_stimuli(win, self.fixation_radius)
-        shape_kwargs = {"win": win, "units": "pix", "autoLog": False}
+        shape_kwargs = {"win": win, "units": self.stim_size_units, "autoLog": False}
         stimuli.update(
             {
                 "circle": visual.Circle(
                     **shape_kwargs,
-                    radius=self.stim_size_pix / 2,
+                    radius=self.stim_size / 2,
                 ),
                 "line": visual.ShapeStim(
                     **shape_kwargs,
                     vertices=line_vertices(),
-                    size=(self.stim_size_pix, OVERLAY_THICKNESS_PIX),
+                    size=(self.stim_size, OVERLAY_THICKNESS),
                     fillColor="black",
                     lineColor="black",
                     lineWidth=0,
@@ -56,8 +58,7 @@ class CircleLinesStimulus:
                 "ring_outer": visual.Circle(
                     **shape_kwargs,
                     radius=(
-                        self.exposed_line_length_pix / (2 * np.pi)
-                        + OVERLAY_THICKNESS_PIX / 2
+                        self.exposed_line_length / (2 * np.pi) + OVERLAY_THICKNESS / 2
                     ),
                     fillColor="black",
                     lineColor="black",
@@ -66,8 +67,7 @@ class CircleLinesStimulus:
                 "ring_inner": visual.Circle(
                     **shape_kwargs,
                     radius=(
-                        self.exposed_line_length_pix / (2 * np.pi)
-                        - OVERLAY_THICKNESS_PIX / 2
+                        self.exposed_line_length / (2 * np.pi) - OVERLAY_THICKNESS / 2
                     ),
                     lineColor="black",
                     edges=128,
@@ -78,7 +78,7 @@ class CircleLinesStimulus:
         return stimuli
 
     def preview_stimuli(self, win: Any, shrinkage: float = 3) -> None:
-        preview_size = self.stim_size_pix / shrinkage
+        preview_size = self.stim_size / shrinkage
         position_offset = preview_size / 2 + 1
         positions = [
             (-position_offset, position_offset),
@@ -109,7 +109,7 @@ class CircleLinesStimulus:
                 fillColor=color,
                 lineColor=color,
                 colorSpace="rgb",
-                units="pix",
+                units=self.stim_size_units,
                 edges=128,
                 pos=position,
                 autoLog=False,
@@ -118,11 +118,11 @@ class CircleLinesStimulus:
                 overlay = visual.ShapeStim(
                     win,
                     vertices=line_vertices(),
-                    size=(preview_size, OVERLAY_THICKNESS_PIX / shrinkage),
+                    size=(preview_size, OVERLAY_THICKNESS / shrinkage),
                     fillColor="black",
                     lineColor="black",
                     colorSpace="rgb",
-                    units="pix",
+                    units=self.stim_size_units,
                     ori=orientation,
                     pos=position,
                     lineWidth=0,
@@ -130,25 +130,25 @@ class CircleLinesStimulus:
                 )
                 stimulus = [circle, overlay]
             else:
-                preview_exposed_length = self.exposed_line_length_pix / shrinkage
+                preview_exposed_length = self.exposed_line_length / shrinkage
                 centerline_radius = preview_exposed_length / (2 * np.pi)
                 ring_outer = visual.Circle(
                     win,
-                    radius=centerline_radius + OVERLAY_THICKNESS_PIX / (2 * shrinkage),
+                    radius=centerline_radius + OVERLAY_THICKNESS / (2 * shrinkage),
                     fillColor="black",
                     lineColor="black",
                     colorSpace="rgb",
-                    units="pix",
+                    units=self.stim_size_units,
                     edges=128,
                     pos=position,
                     autoLog=False,
                 )
                 ring_inner = visual.Circle(
                     win,
-                    radius=centerline_radius - OVERLAY_THICKNESS_PIX / (2 * shrinkage),
+                    radius=centerline_radius - OVERLAY_THICKNESS / (2 * shrinkage),
                     lineColor="black",
                     colorSpace="rgb",
-                    units="pix",
+                    units=self.stim_size_units,
                     edges=128,
                     pos=position,
                     autoLog=False,
@@ -161,7 +161,7 @@ class CircleLinesStimulus:
                     radius=self.fixation_radius / shrinkage,
                     fillColor="black",
                     lineColor="black",
-                    units="pix",
+                    units=self.stim_size_units,
                     edges=64,
                     pos=position,
                     autoLog=False,
@@ -171,16 +171,21 @@ class CircleLinesStimulus:
         show_preview(win, previews)
 
     def display_change_examples(self, win: Any, shrinkage: float = 4) -> bool:
-        card_positions = [
-            (-450, 250),
-            (450, 250),
-            (-450, -350),
-            (450, -350),
-        ]
-        example_circle_diameter = self.stim_size_pix / shrinkage
+        if self.stim_size_units == "pix":
+            card_positions = [(-450, 250), (450, 250), (-450, -250), (450, -250)]
+            offset_shift = 85
+        elif self.stim_size_units == "height":
+            card_positions = [
+                (-0.25, 0.25),
+                (0.25, 0.25),
+                (-0.25, -0.25),
+                (0.25, -0.25),
+            ]
+            offset_shift = 0.05
+        example_circle_diameter = self.stim_size / shrinkage
         example_circle_radius = example_circle_diameter / 2
-        example_line_thickness = OVERLAY_THICKNESS_PIX / shrinkage
-        example_exposed_length = self.exposed_line_length_pix / shrinkage
+        example_line_thickness = OVERLAY_THICKNESS / shrinkage
+        example_exposed_length = self.exposed_line_length / shrinkage
         example_ring_centerline_radius = example_exposed_length / (2 * np.pi)
         example_ring_outer_radius = (
             example_ring_centerline_radius + example_line_thickness / 2
@@ -223,8 +228,8 @@ class CircleLinesStimulus:
         for (title, kind, base_color, angles), card_position in zip(
             examples, card_positions, strict=True
         ):
-            before_x = card_position[0] - 85
-            after_x = card_position[0] + 85
+            before_x = card_position[0] - offset_shift
+            after_x = card_position[0] + offset_shift
             before_y = card_position[1]
             after_y = card_position[1]
 
@@ -255,7 +260,7 @@ class CircleLinesStimulus:
                         fillColor=tuple(rgb),
                         lineColor=tuple(rgb),
                         colorSpace="rgb",
-                        units="pix",
+                        units=self.stim_size_units,
                         pos=position,
                         edges=128,
                         autoLog=False,
@@ -275,7 +280,7 @@ class CircleLinesStimulus:
                         fillColor="black",
                         lineColor="black",
                         colorSpace="rgb",
-                        units="pix",
+                        units=self.stim_size_units,
                         pos=position,
                         edges=128,
                         autoLog=False,
@@ -286,7 +291,7 @@ class CircleLinesStimulus:
                         fillColor=tuple(rgb),
                         lineColor=tuple(rgb),
                         colorSpace="rgb",
-                        units="pix",
+                        units=self.stim_size_units,
                         pos=position,
                         edges=128,
                         autoLog=False,
@@ -300,7 +305,7 @@ class CircleLinesStimulus:
                         size=(example_circle_diameter, example_line_thickness),
                         fillColor="black",
                         lineColor="black",
-                        units="pix",
+                        units=self.stim_size_units,
                         ori=angles[0],
                         pos=(before_x, before_y),
                         lineWidth=0,
@@ -315,7 +320,7 @@ class CircleLinesStimulus:
                             size=(example_circle_diameter, example_line_thickness),
                             fillColor="black",
                             lineColor="black",
-                            units="pix",
+                            units=self.stim_size_units,
                             ori=angles[1],
                             pos=(after_x, after_y),
                             lineWidth=0,
@@ -330,7 +335,7 @@ class CircleLinesStimulus:
                             size=(example_circle_diameter, example_line_thickness),
                             fillColor="black",
                             lineColor="black",
-                            units="pix",
+                            units=self.stim_size_units,
                             ori=angles[1],
                             pos=(after_x, after_y),
                             lineWidth=0,
@@ -345,7 +350,7 @@ class CircleLinesStimulus:
                         size=(example_circle_diameter, example_line_thickness),
                         fillColor="black",
                         lineColor="black",
-                        units="pix",
+                        units=self.stim_size_units,
                         ori=angles[0],
                         pos=(before_x, before_y),
                         lineWidth=0,

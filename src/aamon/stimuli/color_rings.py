@@ -10,9 +10,11 @@ from aamon.color_utils import ColorConverter
 from ._common import fixation_stimuli, show_change_examples, show_preview
 
 GRATING_PATTERN = "sqr"
-GRATING_SF = 0.00845
-COLOR_EDGE_WIDTH_PIX = 40
 CUSTOM_TEXTURE_RESOLUTION_PIXELS = 512
+GRATING_SF_PIX = 0.00845
+GRATING_SF_HEIGHT = 0.1
+COLOR_EDGE_WIDTH_PIX = 40
+COLOR_EDGE_WIDTH_HEIGHT = 0.1
 
 
 def make_symmetric_circle_mask() -> np.ndarray:
@@ -33,7 +35,8 @@ class ColorRingsStimulus:
         color_values: tuple[int, int],
         ori_change: float,
         color_change: float,
-        stim_size_pix: float,
+        stim_size: float,
+        stim_size_units: str,
         fixation_radius: float,
     ) -> None:
         self.converter = converter
@@ -41,9 +44,13 @@ class ColorRingsStimulus:
         self.color_values = color_values
         self.ori_change = ori_change
         self.color_change = color_change
-        self.stim_size_pix = stim_size_pix
+        self.stim_size = stim_size
+        self.stim_size_units = stim_size_units
         self.fixation_radius = fixation_radius
-        self.orientation_size_pix = self.stim_size_pix - COLOR_EDGE_WIDTH_PIX
+        if stim_size_units == "pix":
+            self.orientation_size = self.stim_size - COLOR_EDGE_WIDTH_PIX
+        elif stim_size_units == "height":
+            self.orientation_size = self.stim_size - COLOR_EDGE_WIDTH_HEIGHT
 
     def init_stimuli(self, win: Any) -> dict[str, Any]:
         stimuli = fixation_stimuli(win, self.fixation_radius)
@@ -55,10 +62,12 @@ class ColorRingsStimulus:
                     win=win,
                     tex=GRATING_PATTERN,
                     mask=mask,
-                    sf=GRATING_SF,
-                    size=self.orientation_size_pix,
+                    sf=GRATING_SF_PIX
+                    if self.stim_size_units == "pix"
+                    else GRATING_SF_HEIGHT,
+                    size=self.orientation_size,
                     texRes=CUSTOM_TEXTURE_RESOLUTION_PIXELS,
-                    units="pix",
+                    units=self.stim_size_units,
                     colorSpace="rgb",
                     color=(1.0, 1.0, 1.0),
                     interpolate=True,
@@ -66,19 +75,19 @@ class ColorRingsStimulus:
                 ),
                 "outer_ring": visual.Circle(
                     win,
-                    radius=self.stim_size_pix / 2,
+                    radius=self.stim_size / 2,
                     fillColor=tuple(gray),
                     lineColor=None,
-                    units="pix",
+                    units=self.stim_size_units,
                     edges=256,
                     autoLog=False,
                 ),
                 "inner_ring": visual.Circle(
                     win,
-                    radius=self.orientation_size_pix / 2,
+                    radius=self.orientation_size / 2,
                     fillColor=win.color,
                     lineColor=None,
-                    units="pix",
+                    units=self.stim_size_units,
                     edges=256,
                     autoLog=False,
                 ),
@@ -90,8 +99,8 @@ class ColorRingsStimulus:
         return stimuli
 
     def preview_stimuli(self, win: Any, shrinkage: float = 3) -> None:
-        preview_size = self.stim_size_pix / shrinkage
-        preview_edge = self.orientation_size_pix / shrinkage
+        preview_size = self.stim_size / shrinkage
+        preview_edge = self.orientation_size / shrinkage
         offset = preview_size / 2 + 100
         positions = [
             (-offset, offset),
@@ -116,7 +125,7 @@ class ColorRingsStimulus:
                 radius=preview_size / 2,
                 fillColor=tuple(ring_color),
                 lineColor=None,
-                units="pix",
+                units=self.stim_size_units,
                 pos=position,
                 autoLog=False,
             )
@@ -125,7 +134,7 @@ class ColorRingsStimulus:
                 radius=preview_edge / 2,
                 fillColor=win.color,
                 lineColor=None,
-                units="pix",
+                units=self.stim_size_units,
                 pos=position,
                 autoLog=False,
             )
@@ -136,9 +145,14 @@ class ColorRingsStimulus:
                         win=win,
                         tex=GRATING_PATTERN,
                         mask=mask,
-                        sf=GRATING_SF * shrinkage,
+                        sf=(
+                            GRATING_SF_PIX
+                            if self.stim_size_units == "pix"
+                            else GRATING_SF_HEIGHT
+                        )
+                        * shrinkage,
                         size=preview_edge,
-                        units="pix",
+                        units=self.stim_size_units,
                         colorSpace="rgb",
                         color=(1.0, 1.0, 1.0),
                         pos=position,
@@ -152,7 +166,7 @@ class ColorRingsStimulus:
                     radius=self.fixation_radius / shrinkage,
                     fillColor="black",
                     lineColor="black",
-                    units="pix",
+                    units=self.stim_size_units,
                     edges=64,
                     pos=position,
                     autoLog=False,
@@ -162,7 +176,17 @@ class ColorRingsStimulus:
         show_preview(win, previews)
 
     def display_change_examples(self, win: Any, shrinkage: float = 4) -> bool:
-        card_positions = [(-450, 250), (450, 250), (-450, -250), (450, -250)]
+        if self.stim_size_units == "pix":
+            card_positions = [(-450, 250), (450, 250), (-450, -250), (450, -250)]
+            offset_shift = 85
+        elif self.stim_size_units == "height":
+            card_positions = [
+                (-0.25, 0.25),
+                (0.25, 0.25),
+                (-0.25, -0.25),
+                (0.25, -0.25),
+            ]
+            offset_shift = 0.05
         gray = self.converter.neutral_rgb
         before_color = self.converter([self.color_values[0]])[0]
         after_color = self.converter([self.color_values[0] + self.color_change])[0]
@@ -193,18 +217,18 @@ class ColorRingsStimulus:
         for index, ((title, example_color, angles), (card_x, card_y)) in enumerate(
             zip(examples, card_positions, strict=True)
         ):
-            before_x, after_x = card_x - 85, card_x + 85
+            before_x, after_x = card_x - offset_shift, card_x + offset_shift
             before_color = gray if index == 0 else example_color
             after_example_color = gray if index in (0, 2) else after_color
-            example_radius = self.stim_size_pix / 2 / shrinkage
-            orienation_radius = self.orientation_size_pix / 2 / shrinkage
+            example_radius = self.stim_size / 2 / shrinkage
+            orienation_radius = self.orientation_size / 2 / shrinkage
             before = [
                 visual.Circle(
                     win,
                     radius=example_radius,
                     fillColor=tuple(before_color),
                     lineColor=None,
-                    units="pix",
+                    units=self.stim_size_units,
                     pos=(before_x, card_y),
                     edges=128,
                     autoLog=False,
@@ -216,7 +240,7 @@ class ColorRingsStimulus:
                     radius=example_radius,
                     fillColor=tuple(after_example_color),
                     lineColor=None,
-                    units="pix",
+                    units=self.stim_size_units,
                     pos=(after_x, card_y),
                     edges=128,
                     autoLog=False,
@@ -230,7 +254,7 @@ class ColorRingsStimulus:
                         mask=make_symmetric_circle_mask(),
                         sf=GRATING_SF * shrinkage,
                         size=orienation_radius * 2,
-                        units="pix",
+                        units=self.stim_size_units,
                         pos=(before_x, card_y),
                         ori=angles[0],
                         color=(1.0, 1.0, 1.0),
@@ -245,7 +269,7 @@ class ColorRingsStimulus:
                         mask=make_symmetric_circle_mask(),
                         sf=GRATING_SF * shrinkage,
                         size=orienation_radius * 2,
-                        units="pix",
+                        units=self.stim_size_units,
                         pos=(after_x, card_y),
                         ori=angles[1],
                         color=(1.0, 1.0, 1.0),
@@ -259,7 +283,7 @@ class ColorRingsStimulus:
                         radius=orienation_radius,
                         fillColor=win.color,
                         lineColor=None,
-                        units="pix",
+                        units=self.stim_size_units,
                         pos=(before_x, card_y),
                         edges=128,
                         autoLog=False,
@@ -272,7 +296,7 @@ class ColorRingsStimulus:
                         radius=orienation_radius,
                         fillColor=win.color,
                         lineColor=None,
-                        units="pix",
+                        units=self.stim_size_units,
                         pos=(after_x, card_y),
                         edges=128,
                         autoLog=False,

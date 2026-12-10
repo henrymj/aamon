@@ -9,7 +9,7 @@ from psychopy.hardware import keyboard
 def fixation_stimuli(
     win: Any,
     radius: float,
-    size_units: str = "pix",
+    size_units: str,
 ) -> dict[str, Any]:
     return {
         "fixation_hollow": visual.Circle(

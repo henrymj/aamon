@@ -159,7 +159,7 @@ class EllipsesStimulus:
                 (-0.25, -0.25),
                 (0.25, -0.25),
             ]
-            offset_shift = 0.1
+            offset_shift = 0.05
         gray = self.converter.neutral_rgb
         before_color = self.converter([self.color_values[0]])[0]
         after_color = self.converter([self.color_values[0] + self.color_change])[0]
