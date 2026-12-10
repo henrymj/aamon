@@ -33,8 +33,9 @@ N_LONG_ITIS = 3
 POST_RUN_WAIT = 8.0  # Counts as last long ITI for ITI assignment (N_LONG_ITIS + 1)
 PRE_RUN_WAIT = 4.0
 
-STIM_SIZE_PIX = 750  # longest axis
-FIXATION_RADIUS = 10
+STIM_SIZE = 750 / 1440  # longest axis of ellipse
+STIM_SIZE_UNITS = "height"
+FIXATION_RADIUS = 10 / 1440  # same units as STIM_SIZE
 FIXATION_BASELINE_START_SCALE = 0.5
 FIXATION_BASELINE_MAX_SCALE = 1.5
 FIXATION_BASELINE_PIVOT = 0.2
@@ -1003,7 +1004,8 @@ def main() -> None:
         color_values=COLOR_VALUES,
         ori_change=ORI_CHANGE,
         color_change=COLOR_CHANGE,
-        stim_size_pix=STIM_SIZE_PIX,
+        stim_size=STIM_SIZE,
+        stim_size_units=STIM_SIZE_UNITS,
         fixation_radius=FIXATION_RADIUS,
     )
     angle_to_rgb = converter.angle_to_rgb
@@ -1016,7 +1018,7 @@ def main() -> None:
         fullscr=True,
         monitor="testMonitor",
         size=SCREEN_SIZE_PIXELS,
-        units="pix",
+        units=STIM_SIZE_UNITS,
         color=WINDOW_BACKGROUND_RGB,
         waitBlanking=True,
         useRetina=True,

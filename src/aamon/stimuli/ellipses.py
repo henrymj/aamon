@@ -27,7 +27,8 @@ class EllipsesStimulus:
         color_values: tuple[int, int],
         ori_change: float,
         color_change: float,
-        stim_size_pix: float,
+        stim_size: float,
+        stim_size_units: str,
         fixation_radius: float,
     ) -> None:
         self.converter = converter
@@ -35,9 +36,10 @@ class EllipsesStimulus:
         self.color_values = color_values
         self.ori_change = ori_change
         self.color_change = color_change
-        self.stim_size_pix = stim_size_pix
+        self.stim_size = stim_size
+        self.stim_size_units = stim_size_units
         self.fixation_radius = fixation_radius
-        self.ellipse_major_diameter = stim_size_pix
+        self.ellipse_major_diameter = stim_size
         self.ellipse_minor_diameter = self.ellipse_major_diameter / ELLIPSE_ASPECT_RATIO
         self.circle_radius = np.sqrt(
             self.ellipse_major_diameter * self.ellipse_minor_diameter / 4
@@ -45,9 +47,9 @@ class EllipsesStimulus:
         self.circle_diameter = 2 * self.circle_radius
 
     def init_stimuli(self, win: Any) -> dict[str, Any]:
-        stimuli = fixation_stimuli(win, self.fixation_radius)
+        stimuli = fixation_stimuli(win, self.fixation_radius, self.stim_size_units)
         gray = self.converter.neutral_rgb(CIELAB_L)
-        shape_kwargs = {"win": win, "units": "pix", "autoLog": False}
+        shape_kwargs = {"win": win, "units": self.stim_size_units, "autoLog": False}
         stimuli.update(
             {
                 "orientation": visual.ShapeStim(
@@ -82,8 +84,8 @@ class EllipsesStimulus:
         return stimuli
 
     def preview_stimuli(self, win: Any, shrinkage: float = 3) -> None:
-        preview_size = self.stim_size_pix / shrinkage
-        offset = preview_size / 2 + 50
+        preview_size = self.stim_size / shrinkage
+        offset = preview_size / (shrinkage / 2)
         positions = [
             (-offset, offset),
             (offset, offset),
@@ -111,7 +113,7 @@ class EllipsesStimulus:
                     ),
                     fillColor=color,
                     colorSpace="rgb",
-                    units="pix",
+                    units=self.stim_size_units,
                     ori=angle,
                     pos=position,
                     lineWidth=5,
@@ -124,7 +126,7 @@ class EllipsesStimulus:
                     radius=self.circle_diameter / shrinkage / 2,
                     fillColor=color,
                     colorSpace="rgb",
-                    units="pix",
+                    units=self.stim_size_units,
                     edges=128,
                     pos=position,
                     lineWidth=5,
@@ -137,7 +139,7 @@ class EllipsesStimulus:
                     radius=self.fixation_radius / shrinkage,
                     fillColor="black",
                     lineColor="black",
-                    units="pix",
+                    units=self.stim_size_units,
                     edges=64,
                     pos=position,
                     autoLog=False,
@@ -147,7 +149,17 @@ class EllipsesStimulus:
         show_preview(win, previews)
 
     def display_change_examples(self, win: Any, shrinkage: float = 4) -> bool:
-        card_positions = [(-450, 250), (450, 250), (-450, -250), (450, -250)]
+        if self.stim_size_units == "pix":
+            card_positions = [(-450, 250), (450, 250), (-450, -250), (450, -250)]
+            offset_shift = 85
+        elif self.stim_size_units == "height":
+            card_positions = [
+                (-0.25, 0.25),
+                (0.25, 0.25),
+                (-0.25, -0.25),
+                (0.25, -0.25),
+            ]
+            offset_shift = 0.1
         gray = self.converter.neutral_rgb(CIELAB_L)
         before_color = self.converter([self.color_values[0]])[0]
         after_color = self.converter([self.color_values[0] + self.color_change])[0]
@@ -178,7 +190,7 @@ class EllipsesStimulus:
         for index, ((title, example_color, angles), (card_x, card_y)) in enumerate(
             zip(examples, card_positions, strict=True)
         ):
-            before_x, after_x = card_x - 85, card_x + 85
+            before_x, after_x = card_x - offset_shift, card_x + offset_shift
             before_color = gray if index == 0 else example_color
             after_example_color = gray if index in (0, 2) else after_color
             example_major = self.ellipse_major_diameter / shrinkage
@@ -191,7 +203,7 @@ class EllipsesStimulus:
                         radius=example_circle_radius,
                         fillColor=before_color,
                         lineColor=before_color,
-                        units="pix",
+                        units=self.stim_size_units,
                         pos=(before_x, card_y),
                         edges=128,
                         autoLog=False,
@@ -203,7 +215,7 @@ class EllipsesStimulus:
                         size=(example_major, example_minor),
                         fillColor=before_color,
                         lineColor=before_color,
-                        units="pix",
+                        units=self.stim_size_units,
                         pos=(before_x, card_y),
                         ori=angles[0],
                         lineWidth=0,
@@ -218,7 +230,7 @@ class EllipsesStimulus:
                         radius=example_circle_radius,
                         fillColor=after_example_color,
                         lineColor=after_example_color,
-                        units="pix",
+                        units=self.stim_size_units,
                         pos=(after_x, card_y),
                         edges=128,
                         autoLog=False,
@@ -230,7 +242,7 @@ class EllipsesStimulus:
                         size=(example_major, example_minor),
                         fillColor=after_example_color,
                         lineColor=after_example_color,
-                        units="pix",
+                        units=self.stim_size_units,
                         pos=(after_x, card_y),
                         ori=angles[1] if index in (0, 2) else 0,
                         lineWidth=0,
