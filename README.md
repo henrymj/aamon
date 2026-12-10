@@ -1,4 +1,4 @@
-Codebase for an fMRI working memory experiment, written by Henry Jones.
+Codebase for an fMRI working memory experiment, written by Henry Jones (with lots of help in places from AI agents).
 
 Written in Python using PsychoPy.
 
