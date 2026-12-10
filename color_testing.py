@@ -1,56 +1,50 @@
 import numpy as np
-import pandas as pd
-import sys
-from psychopy import core, gui, monitors, visual
+from psychopy import core, gui, visual
 from psychopy.hardware import keyboard
 from psychopy.visual.elementarray import ElementArrayStim
 
 from aamon.color_utils import (
-    COLOR_CONVERTERS,
-    AngleToRgb,
-    CIELAB_L,
+    COLOR_ANGLE_CONVERTERS,
+    ColorConverter,
+)
+from wm_obfi_task import (
     CIELAB_A,
     CIELAB_B,
+    CIELAB_L,
     CIELAB_RADIUS,
-)
-
-from wm_obfi_task import (
-    COLOR_VALUES,
     COLOR_JITTER,
-    STIM_SIZE_PIX,
+    COLOR_VALUES,
     SCREEN_SIZE_PIXELS,
+    STIM_SIZE,
+    STIM_SIZE_UNITS,
     WINDOW_BACKGROUND_RGB,
 )
-
 
 NEW_STIM_KEY = "1"
 NEW_PARAM_KEY = "2"
 
 angle_vec = np.arange(0, 360)
 
+# modifiable list of color converters to allow for reordering in the dialog box
+color_converters = list(COLOR_ANGLE_CONVERTERS)
 
-# set up modifiable parameters for the loop
-color_converters = list(COLOR_CONVERTERS)
-cielab_l = CIELAB_L
-cielab_a = CIELAB_A
-cielab_b = CIELAB_B
-cielab_radius = CIELAB_RADIUS
-red = COLOR_VALUES[0]
-green = COLOR_VALUES[1]
-jitter = COLOR_JITTER
-background = WINDOW_BACKGROUND_RGB
-stim_size = STIM_SIZE_PIX
+if STIM_SIZE_UNITS == "pix":
+    wheel_size = 10
+    wheel_offset = 20
+elif STIM_SIZE_UNITS == "height":
+    wheel_size = 0.01
+    wheel_offset = 0.02
 
 fields = {
-    "Color conversion": color_converters,
-    "CIELAB_L": cielab_l,
-    "CIELAB_A": cielab_a,
-    "CIELAB_B": cielab_b,
-    "CIELAB_RADIUS": cielab_radius,
-    "RED": red,
-    "GREEN": green,
-    "JITTER": jitter,
-    "background (r,g,b)": ",".join(str(c) for c in background),
+    "Color conversion": list(color_converters),
+    "CIELAB_L": CIELAB_L,
+    "CIELAB_A": CIELAB_A,
+    "CIELAB_B": CIELAB_B,
+    "CIELAB_RADIUS": CIELAB_RADIUS,
+    "RED": COLOR_VALUES[0],
+    "GREEN": COLOR_VALUES[1],
+    "JITTER": COLOR_JITTER,
+    "background (r,g,b)": ",".join(str(c) for c in WINDOW_BACKGROUND_RGB),
 }
 dialog = gui.DlgFromDict(fields, title="ObFi", sortKeys=False)
 
@@ -62,57 +56,54 @@ win = visual.Window(
     fullscr=True,
     monitor="testMonitor",
     size=SCREEN_SIZE_PIXELS,
-    units="pix",
+    units=STIM_SIZE_UNITS,
     color=[float(c) for c in fields["background (r,g,b)"].split(",")],
     waitBlanking=True,
     useRetina=True,
 )
 win.mouseVisible = False
 
-converter = COLOR_CONVERTERS[fields["Color conversion"]]
+angle_to_rgb = COLOR_ANGLE_CONVERTERS[fields["Color conversion"]]
+converter = ColorConverter(
+    angle_to_rgb,
+    CIELAB_L=fields["CIELAB_L"],
+    CIELAB_A=fields["CIELAB_A"],
+    CIELAB_B=fields["CIELAB_B"],
+    CIELAB_RADIUS=fields["CIELAB_RADIUS"],
+)
 
 curr_color = np.random.choice([fields["RED"], fields["GREEN"]], size=1)[0]
 curr_color_jitter = np.random.uniform(-fields["JITTER"], fields["JITTER"] + 1, size=1)[
     0
 ]
 curr_angle = (curr_color + curr_color_jitter) % 360
-curr_rgb = converter(
-    [curr_angle],
-    CIELAB_L=fields["CIELAB_L"],
-    CIELAB_A=fields["CIELAB_A"],
-    CIELAB_B=fields["CIELAB_B"],
-)[0]
+curr_rgb = converter([curr_angle])[0]
 
 while True:
     visual.Circle(
         win,
-        radius=stim_size / 2,
+        radius=STIM_SIZE / 2,
         fillColor=curr_rgb,
         lineWidth=5,
         lineColor="black",
-        units="pix",
+        units=STIM_SIZE_UNITS,
         edges=128,
         autoLog=False,
     ).draw()
 
     # draw a cirlce of tiny dots around the edge of the stimulus circle to show the color wheel
-    angles_rgb = converter(
-        angle_vec,
-        CIELAB_L=fields["CIELAB_L"],
-        CIELAB_A=fields["CIELAB_A"],
-        CIELAB_B=fields["CIELAB_B"],
-    )
-    xs = np.cos(np.radians(angle_vec)) * (stim_size + 20) / 2
-    ys = np.sin(np.radians(angle_vec)) * (stim_size + 20) / 2
+    angles_rgb = converter(angle_vec)
+    xs = np.cos(np.radians(angle_vec)) * (STIM_SIZE + wheel_offset) / 2
+    ys = np.sin(np.radians(angle_vec)) * (STIM_SIZE + wheel_offset) / 2
     ElementArrayStim(
         win,
         nElements=len(angle_vec),
         xys=np.column_stack((xs, ys)),
-        sizes=10,
+        sizes=wheel_size,
         elementTex=None,
         elementMask="circle",
         colors=angles_rgb,
-        units="pix",
+        units=STIM_SIZE_UNITS,
         autoLog=False,
     ).draw()
 
@@ -126,12 +117,7 @@ while True:
             -fields["JITTER"], fields["JITTER"] + 1, size=1
         )[0]
         curr_angle = (curr_color + curr_color_jitter) % 360
-        curr_rgb = converter(
-            [curr_angle],
-            CIELAB_L=fields["CIELAB_L"],
-            CIELAB_A=fields["CIELAB_A"],
-            CIELAB_B=fields["CIELAB_B"],
-        )[0]
+        curr_rgb = converter([curr_angle])[0]
 
     elif kb.getKeys(keyList=[NEW_PARAM_KEY], waitRelease=True):
         curr_converter = fields["Color conversion"]
@@ -144,13 +130,20 @@ while True:
         win.close()
         # update the parameters
         dialog = gui.DlgFromDict(fields, title="ObFi", sortKeys=False)
-        converter = COLOR_CONVERTERS[fields["Color conversion"]]
+        angle_to_rgb = COLOR_ANGLE_CONVERTERS[fields["Color conversion"]]
+        converter = ColorConverter(
+            angle_to_rgb,
+            CIELAB_L=fields["CIELAB_L"],
+            CIELAB_A=fields["CIELAB_A"],
+            CIELAB_B=fields["CIELAB_B"],
+            CIELAB_RADIUS=fields["CIELAB_RADIUS"],
+        )
 
         win = visual.Window(
             fullscr=True,
             monitor="scanner",
             size=SCREEN_SIZE_PIXELS,
-            units="pix",
+            units=STIM_SIZE_UNITS,
             color=[float(c) for c in fields["background (r,g,b)"].split(",")],
             waitBlanking=True,
             useRetina=True,
