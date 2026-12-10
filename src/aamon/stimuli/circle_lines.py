@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 from psychopy import visual
 
-from aamon.color_utils import CIELAB_L, ColorConverter
+from aamon.color_utils import ColorConverter
 from ._common import fixation_stimuli, show_change_examples, show_preview
 
 OVERLAY_THICKNESS_PIX = 5
@@ -72,7 +72,7 @@ class CircleLinesStimulus:
                     lineColor="black",
                     edges=128,
                 ),
-                "ph_gray": self.converter.neutral_rgb(CIELAB_L),
+                "ph_gray": self.converter.neutral_rgb,
             }
         )
         return stimuli
@@ -88,7 +88,7 @@ class CircleLinesStimulus:
         ]
         color_angle, conjunction_color_angle = self.color_values
         orientation_angle, conjunction_orientation_angle = self.ori_values
-        gray_rgb = self.converter.neutral_rgb(CIELAB_L)
+        gray_rgb = self.converter.neutral_rgb
         preview_specs = [
             ("placeholder", gray_rgb, 0.0),
             ("color", self.converter([color_angle])[0], 0.0),
@@ -188,7 +188,7 @@ class CircleLinesStimulus:
         example_ring_inner_radius = (
             example_ring_centerline_radius - example_line_thickness / 2
         )
-        gray = self.converter.neutral_rgb(CIELAB_L)
+        gray = self.converter.neutral_rgb
         color_before = self.converter([self.color_values[0]])[0]
         color_after = self.converter([self.color_values[0] + self.color_change])[0]
         cards: list[tuple[str, list[Any], list[Any]]] = []

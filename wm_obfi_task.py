@@ -13,7 +13,7 @@ import pandas as pd
 from psychopy import core, gui, monitors, visual
 from psychopy.hardware import keyboard
 
-from aamon.color_utils import COLOR_CONVERTERS, AngleToRgb
+from aamon.color_utils import ColorConverter, COLOR_ANGLE_CONVERTERS, AngleToRgb
 from aamon.stimuli import STIMULUS_IMPLEMENTATIONS
 from aamon.schedule_utils import (
     NUM_RUNS,
@@ -21,6 +21,7 @@ from aamon.schedule_utils import (
     generate_runs,
 )
 
+# TIMING PARAMETERS
 FIXATION_BASELINE_DURATION = 0.4
 STIM_PRES = 0.4
 ISI = 0.4
@@ -33,28 +34,41 @@ N_LONG_ITIS = 3
 POST_RUN_WAIT = 8.0  # Counts as last long ITI for ITI assignment (N_LONG_ITIS + 1)
 PRE_RUN_WAIT = 4.0
 
-STIM_SIZE = 750 / 1440  # longest axis of ellipse
+# DISPLAY PARAMETERS
+SCREEN_SIZE_PIXELS = (1512, 982)  # 1280, 1024 (scanner) 1512, 982 (laptop)
 STIM_SIZE_UNITS = "height"
-FIXATION_RADIUS = 10 / 1440  # same units as STIM_SIZE
+STIM_SIZE = 750 / 900  # longest axis of ellipse
+FIXATION_RADIUS = 10 / 900
+
+# FIXATION PARAMETERS
+# for grabbing participants' attention during the pre-trial baseline
 FIXATION_BASELINE_START_SCALE = 0.5
 FIXATION_BASELINE_MAX_SCALE = 1.5
 FIXATION_BASELINE_PIVOT = 0.2
 
+# COLOR PARAMETERS
+# previous examples, for reference:
+# 54, 18, -9  (Adam et al., 2017)
+# 70, 21.5, 11.5  (Schurgin et al., 2020)
+CIELAB_L = 35
+CIELAB_A = 15
+CIELAB_B = -15
+CIELAB_RADIUS = 40
+WINDOW_BACKGROUND_RGB = (-0.8, -0.8, -0.8)  # psychopy RGB values in [-1, 1] range
+
+# STIMULUS VALUE PARAMETERS
 ORI_VALUES = (35, 125)
 ORI_JITTER = 30
 ORI_CHANGE = 15
 COLOR_VALUES = (45, 150)
 COLOR_JITTER = 40
 COLOR_CHANGE = 20
+
+# HARDWARE / I/O PARAMETERS
 TRIGGER_KEY = "5"
 MATCH_KEY = "1"
 MISMATCH_KEY = "2"
 OUTPUT_DIR = Path("data")
-RANDOM_SEED: int | None = None
-# MONITOR_WIDTH_CENTIMETERS = 30.3
-# VIEWING_DISTANCE_CENTIMETERS = 60.0
-SCREEN_SIZE_PIXELS = (1512, 982)  # 1280, 1024 (scanner) 1512, 982 (laptop)
-WINDOW_BACKGROUND_RGB = (-0.8, -0.8, -0.8)  # (-0.5, -0.5, -0.5)
 
 
 def frames_for(seconds: float, refresh_hz: float) -> int:
@@ -987,7 +1001,7 @@ def main() -> None:
         "Date": datetime.now().strftime("%Y%m%d"),
         "Run": "1",
         "Stimulus": ["Ellipses", "CircleLines", "ColorRings", "NestedRings"],
-        "Color conversion": list(COLOR_CONVERTERS),
+        "Color conversion": list(COLOR_ANGLE_CONVERTERS),
     }
     dialog = gui.DlgFromDict(fields, title="ObFi", sortKeys=False)
     if not dialog.OK:
@@ -997,7 +1011,14 @@ def main() -> None:
         raise ValueError("Subject ID is required.")
     date = fields["Date"].strip()
     start_run = int(fields["Run"])
-    converter = COLOR_CONVERTERS[fields["Color conversion"]]
+    angle_to_rgb = COLOR_ANGLE_CONVERTERS[fields["Color conversion"]]
+    converter = ColorConverter(
+        angle_to_rgb,
+        CIELAB_L=CIELAB_L,
+        CIELAB_A=CIELAB_A,
+        CIELAB_B=CIELAB_B,
+        CIELAB_RADIUS=CIELAB_RADIUS,
+    )
     stim_impl = STIMULUS_IMPLEMENTATIONS[fields["Stimulus"]](
         converter,
         ori_values=ORI_VALUES,
@@ -1011,7 +1032,7 @@ def main() -> None:
     angle_to_rgb = converter.angle_to_rgb
     if not 1 <= start_run <= NUM_RUNS:
         raise ValueError(f"Run must be between 1 and {NUM_RUNS}.")
-    seed = int(subject) if subject.isdigit() else RANDOM_SEED
+    seed = int(subject) if subject.isdigit() else None
     rng = np.random.default_rng(seed)
     prepare_run_structures(subject, start_run, rng, angle_to_rgb)
     win = visual.Window(

@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 from psychopy import visual
 
-from aamon.color_utils import CIELAB_L, ColorConverter
+from aamon.color_utils import ColorConverter
 from ._common import fixation_stimuli, show_change_examples, show_preview
 
 ELLIPSE_ASPECT_RATIO = 3.0
@@ -48,7 +48,7 @@ class EllipsesStimulus:
 
     def init_stimuli(self, win: Any) -> dict[str, Any]:
         stimuli = fixation_stimuli(win, self.fixation_radius, self.stim_size_units)
-        gray = self.converter.neutral_rgb(CIELAB_L)
+        gray = self.converter.neutral_rgb
         shape_kwargs = {"win": win, "units": self.stim_size_units, "autoLog": False}
         stimuli.update(
             {
@@ -93,7 +93,7 @@ class EllipsesStimulus:
             (offset, -offset),
         ]
         color, conjunction_color = self.converter(self.color_values)
-        gray = self.converter.neutral_rgb(CIELAB_L)
+        gray = self.converter.neutral_rgb
         orientation, conjunction_orientation = self.ori_values
         specs = [
             (win.color, 0.0, False),
@@ -160,7 +160,7 @@ class EllipsesStimulus:
                 (0.25, -0.25),
             ]
             offset_shift = 0.1
-        gray = self.converter.neutral_rgb(CIELAB_L)
+        gray = self.converter.neutral_rgb
         before_color = self.converter([self.color_values[0]])[0]
         after_color = self.converter([self.color_values[0] + self.color_change])[0]
         cards: list[tuple[str, list[Any], list[Any]]] = []
