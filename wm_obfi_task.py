@@ -55,9 +55,9 @@ CIELAB_RADIUS = 40
 WINDOW_BACKGROUND_RGB = (-0.8, -0.8, -0.8)  # psychopy RGB values in [-1, 1] range
 
 # STIMULUS VALUE PARAMETERS
-ORI_VALUES = (35, 125)
-ORI_JITTER = 30
-ORI_CHANGE = 15
+ORI_VALUES = (45, 135)
+ORI_JITTER = 35
+ORI_CHANGE = 17.5
 COLOR_VALUES = (45, 150)
 COLOR_JITTER = 40
 COLOR_CHANGE = 20
@@ -331,9 +331,7 @@ def run_trial(
             trial["stim1_color_rgb"]
             if trial["stim1_type"] not in {"placeholder", "orientation"}
             else (
-                WINDOW_BACKGROUND_RGB
-                if trial["stim1_type"] == "placeholder"
-                else stimuli["gray"]
+                win.color if trial["stim1_type"] == "placeholder" else stimuli["gray"]
             ),
             trial["stim1_orientation"] or 0
             if not pd.isna(trial["stim1_orientation"])
@@ -348,9 +346,7 @@ def run_trial(
             trial["stim2_color_rgb"]
             if trial["stim2_type"] not in {"placeholder", "orientation"}
             else (
-                WINDOW_BACKGROUND_RGB
-                if trial["stim2_type"] == "placeholder"
-                else stimuli["gray"]
+                win.color if trial["stim2_type"] == "placeholder" else stimuli["gray"]
             ),
             trial["stim2_orientation"] or 0
             if not pd.isna(trial["stim2_orientation"])

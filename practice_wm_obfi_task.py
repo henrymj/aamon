@@ -37,11 +37,11 @@ PRACTICE_RNG_SHIFT = (
     100  # making sure we get a different randomization for practice than the main task
 )
 
-CIELAB_L = 35
+CIELAB_L = 55
 CIELAB_A = 15
 CIELAB_B = -15
 CIELAB_RADIUS = 40
-WINDOW_BACKGROUND_RGB = (-0.8, -0.8, -0.8)
+WINDOW_BACKGROUND_RGB = (-0.6, -0.6, -0.6)
 
 PRACTICE_INSTRUCTIONS_1 = """Remember the orientations and/or colors.
 Ignore items with neither color nor orientation.
