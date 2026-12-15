@@ -54,6 +54,7 @@ if not dialog.OK:
 
 win = visual.Window(
     fullscr=True,
+    screen=1,
     monitor="testMonitor",
     size=SCREEN_SIZE_PIXELS,
     units=STIM_SIZE_UNITS,
@@ -141,6 +142,7 @@ while True:
 
         win = visual.Window(
             fullscr=True,
+            screen=1,
             monitor="scanner",
             size=SCREEN_SIZE_PIXELS,
             units=STIM_SIZE_UNITS,

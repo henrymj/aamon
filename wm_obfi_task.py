@@ -33,7 +33,7 @@ POST_RUN_WAIT = 8.0  # Counts as last long ITI for ITI assignment (N_LONG_ITIS +
 PRE_RUN_WAIT = 4.0
 
 # DISPLAY PARAMETERS
-SCREEN_SIZE_PIXELS = (1512, 982)  # 1280, 1024 (scanner) 1512, 982 (laptop)
+SCREEN_SIZE_PIXELS = (1920, 1080)  # 1280, 1024 (scanner) 1512, 982 (laptop)
 STIM_SIZE_UNITS = "height"
 STIM_SIZE = 750 / 900  # longest axis of ellipse
 FIXATION_RADIUS = 10 / 900
@@ -514,6 +514,7 @@ def main() -> None:
     prepare_run_structures(subject, start_run, rng, angle_to_rgb)
     win = visual.Window(
         fullscr=True,
+        screen=1,
         monitor="testMonitor",
         size=SCREEN_SIZE_PIXELS,
         units=STIM_SIZE_UNITS,
