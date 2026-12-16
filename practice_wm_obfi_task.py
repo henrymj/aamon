@@ -24,6 +24,7 @@ from wm_obfi_task import (
     SCREEN_SIZE_PIXELS,
     STIM_SIZE,
     STIM_SIZE_UNITS,
+    masterClock,
     expand_schedule,
     run_trial,
     set_kb,
@@ -90,15 +91,14 @@ def show_practice_instructions(
 def run_practice_block(
     stim_impl: Any,
     win: Any,
+    clock: core.Clock,
     kb: keyboard.Keyboard,
     stimuli: dict[str, Any],
     table: pd.DataFrame,
-    refresh_hz: float,
     attempt: int = 1,
     practice_part: str = "key",
 ) -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
-    clock = core.Clock()
     for _, row in table.sort_values("trial").iterrows():
         trial = row.to_dict()
         trial["iti"] = PRACTICE_ITI
@@ -109,7 +109,6 @@ def run_practice_block(
             kb,
             stimuli,
             trial,
-            refresh_hz,
             delay_duration=PRACTICE_DELAY,
         )
         result["practice_attempt"] = attempt
@@ -264,13 +263,17 @@ def main() -> None:
                 break
             practice_schedule = make_practice_run(rng, 1, angle_to_rgb)
             run_time = datetime.now().strftime("%H%M%S")
+            clock = masterClock(
+                refresh_hz
+            )  # set run's clock to start of practice block
+            practice_kb.clock = clock
             block_1_results = run_practice_block(
                 stim_impl,
                 win,
+                clock,
                 practice_kb,
                 stimuli,
                 practice_schedule,
-                refresh_hz,
                 attempt=whole_attempt,
                 practice_part="key",
             )
@@ -285,13 +288,15 @@ def main() -> None:
         second_attempt += 1
         practice_schedule = make_practice_run(rng, 3, angle_to_rgb)
         run_time = datetime.now().strftime("%H%M%S")
+        clock = masterClock(refresh_hz)  # set run's clock to start of practice block
+        practice_kb.clock = clock
         block_2_results = run_practice_block(
             stim_impl,
             win,
+            clock,
             practice_kb,
             stimuli,
             practice_schedule,
-            refresh_hz,
             attempt=second_attempt,
             practice_part="standard",
         )

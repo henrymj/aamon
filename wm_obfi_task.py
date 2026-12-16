@@ -93,6 +93,9 @@ class masterClock:
     def getTime(self):
         return self.clock.getTime()
 
+    def getLastResetTime(self):
+        return self.clock.getLastResetTime()
+
 
 def choose_bounded_change(
     current_angle: float,
@@ -292,7 +295,6 @@ def run_trial(
     kb: keyboard.Keyboard,
     stimuli: dict[str, Any],
     trial: dict[str, Any],
-    refresh_hz: float,
     capture_early_responses: bool = True,
     initial_responses: list[dict[str, Any]] | None = None,
     delay_duration: float = DELAY,
@@ -636,7 +638,6 @@ def main() -> None:
                     kb,
                     stimuli,
                     row.to_dict(),
-                    refresh_hz,
                     capture_early_responses=True,
                     initial_responses=(
                         pre_run_state["responses"] if trial_index == 0 else None
