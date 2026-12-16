@@ -69,8 +69,29 @@ MISMATCH_KEY = "2"
 OUTPUT_DIR = Path("data")
 
 
-def frames_for(seconds: float, refresh_hz: float) -> int:
-    return max(0, round(seconds * refresh_hz))
+class masterClock:
+    """
+    helper class which keeps track of how long each screen should ideally last
+    """
+
+    def __init__(self, refresh_hz: float):
+        self.clock = core.Clock()
+        self.clock.reset()
+        self.startTime = self.clock.getTime()
+        self.idealTime = self.startTime
+        self.frame_buffer = (
+            1 / refresh_hz
+        ) / 2  # half a frame buffer to account for rounding errors in frame counts
+
+    def wait(self, time):
+        self.idealTime += time
+        core.wait(self.idealTime - self.clock.getTime() - self.frame_buffer)
+
+    def update_ideal(self, time):
+        self.idealTime += time
+
+    def getTime(self):
+        return self.clock.getTime()
 
 
 def choose_bounded_change(
@@ -103,58 +124,21 @@ def draw_fixation(stimuli: dict[str, Any], phase: str, scale: float = 1.0) -> No
         stimuli["fixation_solid"].draw()
 
 
-def present_frames(
-    win: Any,
+def hold_display_for_time(
     clock: core.Clock,
     kb: keyboard.Keyboard,
-    frames: int,
-    draw: Any,
+    duration: float,
     response_state: dict[str, Any] | None = None,
 ) -> float:
-    onset: float | None = None
-    for _ in range(frames):
-        draw()
-        win.flip()
-        if onset is None:
-            onset = clock.getTime()
-        if response_state is not None:
-            collect_response(kb, response_state)
-    return onset if onset is not None else clock.getTime()
+    clock.update_ideal(duration)
+    end_time = clock.idealTime - clock.frame_buffer
+    while clock.getTime() < end_time:
+        collect_response(kb, response_state)
 
 
 def collect_response(kb: keyboard.Keyboard, state: dict[str, Any]) -> None:
     for key in kb.getKeys((MATCH_KEY, MISMATCH_KEY), waitRelease=False):
         state["responses"].append({"key": key.name, "time": key.rt})
-
-
-def present_baseline(
-    win: Any,
-    clock: core.Clock,
-    kb: keyboard.Keyboard,
-    stimuli: dict[str, Any],
-    refresh_hz: float,
-    response_state: dict[str, Any] | None = None,
-) -> float:
-    frames = frames_for(FIXATION_BASELINE_DURATION, refresh_hz)
-    onset: float | None = None
-    pivot = np.clip(FIXATION_BASELINE_PIVOT / FIXATION_BASELINE_DURATION, 0, 1)
-    for frame in range(frames):
-        progress = frame / max(frames - 1, 1)
-        if progress <= pivot:
-            scale = FIXATION_BASELINE_START_SCALE + (
-                FIXATION_BASELINE_MAX_SCALE - FIXATION_BASELINE_START_SCALE
-            ) * progress / max(pivot, 1e-12)
-        else:
-            scale = FIXATION_BASELINE_MAX_SCALE + (1 - FIXATION_BASELINE_MAX_SCALE) * (
-                progress - pivot
-            ) / max(1 - pivot, 1e-12)
-        draw_fixation(stimuli, "baseline", scale)
-        win.flip()
-        if onset is None:
-            onset = clock.getTime()
-        if response_state is not None:
-            collect_response(kb, response_state)
-    return onset
 
 
 def expand_schedule(
@@ -309,79 +293,168 @@ def run_trial(
     stimuli: dict[str, Any],
     trial: dict[str, Any],
     refresh_hz: float,
-    capture_early_responses: bool = False,
+    capture_early_responses: bool = True,
     initial_responses: list[dict[str, Any]] | None = None,
     delay_duration: float = DELAY,
 ) -> dict[str, Any]:
     state = {"responses": list(initial_responses or [])}
-    timings = {
-        "fixation_baseline_onset": present_baseline(
-            win,
-            clock,
-            kb,
-            stimuli,
-            refresh_hz,
-            state if capture_early_responses else None,
-        )
-    }
-    for label, feature, color, orientation, duration, phase in (
-        (
-            "stim1",
-            trial["stim1_type"],
-            trial["stim1_color_rgb"]
-            if trial["stim1_type"] not in {"placeholder", "orientation"}
-            else (
-                win.color if trial["stim1_type"] == "placeholder" else stimuli["gray"]
-            ),
-            trial["stim1_orientation"] or 0
-            if not pd.isna(trial["stim1_orientation"])
-            else 0,
-            STIM_PRES,
-            "stimulus",
-        ),
-        ("isi", None, None, 0, ISI, "stimulus"),
-        (
-            "stim2",
-            trial["stim2_type"],
-            trial["stim2_color_rgb"]
-            if trial["stim2_type"] not in {"placeholder", "orientation"}
-            else (
-                win.color if trial["stim2_type"] == "placeholder" else stimuli["gray"]
-            ),
-            trial["stim2_orientation"] or 0
-            if not pd.isna(trial["stim2_orientation"])
-            else 0,
-            STIM_PRES,
-            "stimulus",
-        ),
-        ("delay", None, None, 0, delay_duration, "delay"),
-        (
-            "test",
-            trial["test_feature"],
-            trial["test_color_rgb"]
-            if trial["test_feature"] == "color"
-            else stimuli["gray"],
-            trial["test_orientation"] or 0
-            if not pd.isna(trial["test_orientation"])
-            else 0,
-            TEST,
-            "test",
-        ),
-        ("iti", None, None, 0, float(trial["iti"]), "ITI"),
-    ):
-        if feature is not None:
-            stim_impl.prepare(stimuli, feature, color, orientation)
-        response_state = (
-            state if capture_early_responses or label in {"test", "iti"} else None
-        )
-        draw = (
-            (lambda: (stim_impl.draw(stimuli), draw_fixation(stimuli, phase)))
-            if feature is not None
-            else (lambda: draw_fixation(stimuli, phase))
-        )
-        timings[f"{label}_onset"] = present_frames(
-            win, clock, kb, frames_for(duration, refresh_hz), draw, response_state
-        )
+    timings = {}
+
+    # DISPLAY FIXATION BASELINE - part 1/4
+    win.flip()  # NOTE: this assumes the first frame of the fixation baseline has already been drawn
+    timings["fixation_baseline_onset"] = clock.getTime()
+
+    # prepare fixation part 2/4
+    draw_fixation(stimuli, phase="baseline", scale=1)
+
+    # wait part 1/4
+    hold_display_for_time(
+        clock,
+        kb,
+        FIXATION_BASELINE_DURATION / 4,
+        state if capture_early_responses else None,
+    )
+
+    # DISPLAY FIXATION BASELINE - part 2/4
+    win.flip()
+    timings["fixation_baseline_onset_2"] = clock.getTime()
+
+    # prepare fixation part 3/4
+    draw_fixation(stimuli, phase="baseline", scale=FIXATION_BASELINE_MAX_SCALE)
+
+    # wait part 2/4
+    hold_display_for_time(
+        clock,
+        kb,
+        FIXATION_BASELINE_DURATION / 4,
+        state if capture_early_responses else None,
+    )
+
+    # DISPLAY FIXATION BASELINE - part 3/4
+    win.flip()
+    timings["fixation_baseline_onset_3"] = clock.getTime()
+
+    # prepare fixation part 4/4
+    draw_fixation(stimuli, phase="baseline", scale=1)
+
+    # wait part 3/4
+    hold_display_for_time(
+        clock,
+        kb,
+        FIXATION_BASELINE_DURATION / 4,
+        state if capture_early_responses else None,
+    )
+
+    # DISPLAY FIXATION BASELINE - part 4/4
+    win.flip()
+    timings["fixation_baseline_onset_4"] = clock.getTime()
+
+    # prepare stim 1
+    feature = trial["stim1_type"]
+    color = (
+        trial["stim1_color_rgb"]
+        if feature not in {"placeholder", "orientation"}
+        else (win.color if feature == "placeholder" else stimuli["gray"])
+    )
+    orientation = (
+        trial["stim1_orientation"] or 0
+        if not pd.isna(trial["stim1_orientation"])
+        else 0
+    )
+    response_state = state if capture_early_responses else None
+    stim_impl.prepare(stimuli, feature, color, orientation)
+    stim_impl.draw(stimuli)
+    draw_fixation(stimuli, phase="stimulus")
+
+    # wait part 4/4
+    hold_display_for_time(
+        clock,
+        kb,
+        FIXATION_BASELINE_DURATION / 4,
+        response_state,
+    )
+
+    # DISPLAY STIM 1
+    win.flip()
+    timings["stim1_onset"] = clock.getTime()
+
+    # prepare ISI display
+    draw_fixation(stimuli, phase="ISI")
+
+    # wait Stim 1 display
+    hold_display_for_time(clock, kb, STIM_PRES, response_state)
+
+    # DISPLAY ISI
+    win.flip()
+    timings["isi_onset"] = clock.getTime()
+
+    # prepare stim 2
+    feature = trial["stim2_type"]
+    color = (
+        trial["stim2_color_rgb"]
+        if feature not in {"placeholder", "orientation"}
+        else (win.color if feature == "placeholder" else stimuli["gray"])
+    )
+    orientation = (
+        trial["stim2_orientation"] or 0
+        if not pd.isna(trial["stim2_orientation"])
+        else 0
+    )
+    stim_impl.prepare(stimuli, feature, color, orientation)
+    stim_impl.draw(stimuli)
+    draw_fixation(stimuli, phase="stimulus")
+
+    # wait ISI display
+    hold_display_for_time(clock, kb, ISI, response_state)
+
+    # DISPLAY STIM 2
+    win.flip()
+    timings["stim2_onset"] = clock.getTime()
+
+    # prepare delay display
+    draw_fixation(stimuli, phase="delay")
+
+    # wait stim 2 display
+    hold_display_for_time(clock, kb, STIM_PRES, response_state)
+
+    # DISPLAY DELAY
+    win.flip()
+    timings["delay_onset"] = clock.getTime()
+
+    # prepare test display
+    feature = trial["test_feature"]
+    color = trial["test_color_rgb"] if feature == "color" else stimuli["gray"]
+    orientation = (
+        trial["test_orientation"] or 0 if not pd.isna(trial["test_orientation"]) else 0
+    )
+    stim_impl.prepare(stimuli, feature, color, orientation)
+    stim_impl.draw(stimuli)
+    draw_fixation(stimuli, phase="test")
+
+    # wait delay display
+    hold_display_for_time(clock, kb, delay_duration, response_state)
+
+    # DISPLAY TEST
+    win.flip()
+    timings["test_onset"] = clock.getTime()
+
+    # prepare ITI display
+    draw_fixation(stimuli, phase="ITI")
+
+    # wait test display
+    hold_display_for_time(clock, kb, TEST, response_state)
+
+    # DISPLAY ITI
+    win.flip()
+    timings["iti_onset"] = clock.getTime()
+
+    # prepare first baseline fixation
+    draw_fixation(stimuli, phase="baseline", scale=FIXATION_BASELINE_START_SCALE)
+
+    # wait ITI display
+    hold_display_for_time(clock, kb, trial["iti"], response_state)
+
+    # get response and compute accuracy
     test_onset = timings["test_onset"]
     response = min(
         (event for event in state["responses"] if event["time"] >= test_onset),
@@ -446,6 +519,7 @@ def show_ready_screen(
 
 
 def display_feedback(win: Any, kb: keyboard.Keyboard, run, accuracy: float) -> None:
+    win.clearBuffer()
     presses_remaining = 3
     text = visual.TextStim(
         win,
@@ -535,23 +609,23 @@ def main() -> None:
     for run in range(start_run, NUM_RUNS + 1):
         kb = set_kb("button_box")
         clock = core.Clock()
-        kb.clock = clock
         table = load_run_structure(subject, run, angle_to_rgb)
+        draw_fixation(stimuli, "stimulus")
+        win.flip()
+        # prepare post-trigger display
+        draw_fixation(stimuli, "iti")
         while not kb.getKeys([TRIGGER_KEY], waitRelease=False):
-            draw_fixation(stimuli, "stimulus")
-            win.flip()
+            pass
         kb.clearEvents()
-        clock.reset()
+        win.flip()  # reveal fixation after trigger
+        clock = masterClock(refresh_hz)  # set run's clock to first scanner trigger
+        kb.clock = clock.clock
         run_time = datetime.now().strftime("%H%M%S")
         pre_run_state = {"responses": []}
-        present_frames(
-            win,
-            clock,
-            kb,
-            frames_for(PRE_RUN_WAIT, refresh_hz),
-            lambda: draw_fixation(stimuli, "iti"),
-            pre_run_state,
-        )
+        # prepare first fixation display now
+        draw_fixation(stimuli, phase="baseline", scale=FIXATION_BASELINE_START_SCALE)
+        hold_display_for_time(clock, kb, PRE_RUN_WAIT, pre_run_state)
+
         rows = []
         for trial_index, (_, row) in enumerate(table.iterrows()):
             rows.append(
