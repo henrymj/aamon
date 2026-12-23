@@ -12,16 +12,19 @@ from wm_obfi_task import (
     CIELAB_B,
     CIELAB_L,
     CIELAB_RADIUS,
+    COLOR_CHANGE,
     COLOR_JITTER,
     COLOR_VALUES,
     SCREEN_SIZE_PIXELS,
     STIM_SIZE,
     STIM_SIZE_UNITS,
     WINDOW_BACKGROUND_RGB,
+    choose_bounded_change,
 )
 
-NEW_STIM_KEY = "1"
-NEW_PARAM_KEY = "2"
+NEW_COLOR_KEY = "1"
+NEW_CHANGE_KEY = "2"
+NEW_PARAM_KEY = "3"
 
 angle_vec = np.arange(0, 360)
 
@@ -44,6 +47,7 @@ fields = {
     "RED": COLOR_VALUES[0],
     "GREEN": COLOR_VALUES[1],
     "JITTER": COLOR_JITTER,
+    "CHANGE SIZE": COLOR_CHANGE,
     "background (r,g,b)": ",".join(str(c) for c in WINDOW_BACKGROUND_RGB),
 }
 dialog = gui.DlgFromDict(fields, title="ObFi", sortKeys=False)
@@ -80,6 +84,8 @@ curr_color_jitter = np.random.uniform(-fields["JITTER"], fields["JITTER"] + 1, s
 curr_angle = (curr_color + curr_color_jitter) % 360
 curr_rgb = converter([curr_angle])[0]
 
+rng = np.random.default_rng(42)  # fixed seed for reproducibility
+
 while True:
     visual.Circle(
         win,
@@ -112,12 +118,25 @@ while True:
 
     kb = keyboard.Keyboard()
 
-    if kb.getKeys(keyList=[NEW_STIM_KEY], waitRelease=True):
-        curr_color = np.random.choice([fields["RED"], fields["GREEN"]], size=1)[0]
+    if kb.getKeys(keyList=[NEW_COLOR_KEY], waitRelease=True):
+        if curr_color == fields["RED"]:
+            curr_color = fields["GREEN"]
+        else:
+            curr_color = fields["RED"]
         curr_color_jitter = np.random.uniform(
             -fields["JITTER"], fields["JITTER"] + 1, size=1
         )[0]
         curr_angle = (curr_color + curr_color_jitter) % 360
+        curr_rgb = converter([curr_angle])[0]
+
+    if kb.getKeys(keyList=[NEW_CHANGE_KEY], waitRelease=True):
+        curr_angle = choose_bounded_change(
+            curr_angle,
+            curr_color,
+            fields["JITTER"],
+            fields["CHANGE SIZE"],
+            rng,
+        )
         curr_rgb = converter([curr_angle])[0]
 
     elif kb.getKeys(keyList=[NEW_PARAM_KEY], waitRelease=True):

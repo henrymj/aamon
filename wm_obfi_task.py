@@ -59,8 +59,8 @@ ORI_VALUES = (45, 135)
 ORI_JITTER = 35
 ORI_CHANGE = 17.5
 COLOR_VALUES = (45, 150)
-COLOR_JITTER = 40
-COLOR_CHANGE = 20
+COLOR_JITTER = 30  # 40
+COLOR_CHANGE = 20  # TODO - decide on values
 
 # HARDWARE / I/O PARAMETERS
 TRIGGER_KEY = "5"
@@ -606,10 +606,9 @@ def main() -> None:
     print(f"Running on monitor with refresh rate: {refresh_hz:.2f} Hz")
 
     stimuli = stim_impl.init_stimuli(win)
-
+    kb = set_kb("any")
     show_ready_screen(win, set_kb("any"))
     for run in range(start_run, NUM_RUNS + 1):
-        kb = set_kb("button_box")
         clock = core.Clock()
         table = load_run_structure(subject, run, angle_to_rgb)
         draw_fixation(stimuli, "stimulus")
@@ -618,6 +617,7 @@ def main() -> None:
         draw_fixation(stimuli, "iti")
         while not kb.getKeys([TRIGGER_KEY], waitRelease=False):
             pass
+        kb = set_kb("button_box")
         kb.clearEvents()
         win.flip()  # reveal fixation after trigger
         clock = masterClock(refresh_hz)  # set run's clock to first scanner trigger
